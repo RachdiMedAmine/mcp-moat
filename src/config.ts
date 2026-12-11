@@ -44,6 +44,9 @@ const ServerName = z
     'server names are 1-32 letters, digits or "-", starting with a letter or digit',
   );
 
+export const PIN_MODES = ['block', 'log', 'off'] as const;
+export type PinMode = (typeof PIN_MODES)[number];
+
 const ServerConfig = z.strictObject({
   command: Command.optional(),
   unlisted: z.enum(['allow', 'deny']).default('deny'),
@@ -59,6 +62,8 @@ const ServerConfig = z.strictObject({
   resources: ContentRule.default('deny'),
   prompts: ContentRule.default('deny'),
   sampling: z.enum(['allow', 'deny']).default('deny'),
+  /** What happens when a tool differs from its pinned definition (ADR 0009). */
+  pinning: z.enum(PIN_MODES).default('block'),
 });
 
 export const TRIFECTA_MODES = ['block', 'ask', 'log'] as const;
@@ -71,6 +76,8 @@ const SessionConfig = z.strictObject({
 
 const Config = z.strictObject({
   session: SessionConfig.prefault({}),
+  /** The pin file, relative to the config; by default `<config name>.pins.json` beside it. */
+  pins: z.string().min(1).optional(),
   servers: z.record(ServerName, ServerConfig),
 });
 

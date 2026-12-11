@@ -34,6 +34,20 @@ describe('parseCliArgs', () => {
     });
   });
 
+  it('pins tools from a config, optionally for one server or as a check', () => {
+    expect(parseCliArgs(['pin', '--config', 'moat.yaml'])).toEqual({
+      kind: 'pin',
+      configPath: 'moat.yaml',
+      serverName: undefined,
+      check: false,
+    });
+    expect(parseCliArgs(['pin', '-c', 'moat.yaml', '-s', 'web', '--check'])).toMatchObject({
+      serverName: 'web',
+      check: true,
+    });
+    expect(() => parseCliArgs(['pin'])).toThrow(/pin needs --config/);
+  });
+
   it('runs the benchmark, with JSON output on request', () => {
     expect(parseCliArgs(['bench'])).toEqual({ kind: 'bench', json: false });
     expect(parseCliArgs(['bench', '--json'])).toEqual({ kind: 'bench', json: true });

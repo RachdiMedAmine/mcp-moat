@@ -3,6 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 import { parseConfig, type TrifectaMode } from '../src/config.js';
 import { enforcer } from '../src/enforce.js';
+import { PinGate, PinStore } from '../src/pins.js';
 import { compilePolicy } from '../src/policy.js';
 import { runProxy, type Interceptor, type Side, type Verdict } from '../src/proxy.js';
 import { Guard } from '../src/session.js';
@@ -14,8 +15,10 @@ const config = (yaml: string, mode: TrifectaMode = 'block') => {
   const sent: { to: Side; message: JSONRPCMessage }[] = [];
   const log = (line: string) => lines.push(line);
   const interceptor = enforcer({
+    server: 's',
     policy: compilePolicy(server),
     guard: new Guard(mode, log),
+    pins: new PinGate(PinStore.inMemory(), log),
     log,
   })({ send: (to, message) => sent.push({ to, message }) });
   return { interceptor, lines, sent };

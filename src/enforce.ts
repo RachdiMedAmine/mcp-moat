@@ -5,6 +5,7 @@ import {
   type JSONRPCRequest,
   type RequestId,
 } from '@modelcontextprotocol/sdk/types.js';
+import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
 import {
@@ -17,8 +18,11 @@ import {
 import { approvalQuestion, type Guard, type Operation } from './session.js';
 
 export interface EnforcerOptions {
+  /** The server's name in the config, which its pins are kept under. */
+  server: string;
   policy: ServerPolicy;
   guard: Guard;
+  pins: PinGate;
   log: (line: string) => void;
 }
 
@@ -26,8 +30,8 @@ export interface EnforcerOptions {
  * Applies a server's policy and the session guard to the message stream of one proxied
  * server. Refused requests are answered here and never reach the server.
  */
-export function enforcer({ policy, guard, log }: EnforcerOptions): InterceptorFactory {
-  return (io) => new Enforcer(policy, guard, log, io);
+export function enforcer(options: EnforcerOptions): InterceptorFactory {
+  return (io) => new Enforcer(options, io);
 }
 
 type Reply = (reason: string) => JSONRPCMessage;
@@ -43,12 +47,22 @@ class Enforcer {
   private readonly held = new Map<RequestId, () => void>();
   private clientCanAsk = false;
 
+  private readonly server: string;
+  private readonly policy: ServerPolicy;
+  private readonly guard: Guard;
+  private readonly pins: PinGate;
+  private readonly log: (line: string) => void;
+
   constructor(
-    private readonly policy: ServerPolicy,
-    private readonly guard: Guard,
-    private readonly log: (line: string) => void,
+    { server, policy, guard, pins, log }: EnforcerOptions,
     private readonly io: ProxyIO,
-  ) {}
+  ) {
+    this.server = server;
+    this.policy = policy;
+    this.guard = guard;
+    this.pins = pins;
+    this.log = log;
+  }
 
   fromClient(message: JSONRPCMessage): Verdict | Promise<Verdict> {
     if (!('method' in message)) {
@@ -93,10 +107,14 @@ class Enforcer {
     if (this.pendingToolLists.delete(message.id)) {
       const tools = message.result.tools;
       if (!Array.isArray(tools)) return { forward: message };
-      const exposed = tools.filter(
-        (tool: unknown) =>
-          isRecord(tool) && typeof tool.name === 'string' && this.policy.exposesTool(tool.name),
+      const named = tools.filter(
+        (tool: unknown): tool is { name: string } =>
+          isRecord(tool) && typeof tool.name === 'string',
       );
+      // Pins cover everything the server lists, so allowing a tool later needs no new pin.
+      const exposed = this.pins
+        .filter(this.server, this.policy.pinning, named)
+        .filter((tool) => this.policy.exposesTool(tool.name));
       return { forward: { ...message, result: { ...message.result, tools: exposed } } };
     }
 
@@ -187,6 +205,11 @@ class Enforcer {
         : !isRecord(args)
           ? { allowed: false as const, reason: `arguments of "${name}" are not an object` }
           : this.policy.checkCall(name, args);
+    const changed = typeof name === 'string' ? this.pins.refusal(this.server, name) : undefined;
+    if (decision.allowed && changed !== undefined) {
+      this.log(`blocked: ${changed}`);
+      return { reply: refuse(changed) };
+    }
     if (!decision.allowed) {
       this.log(`blocked: ${decision.reason}`);
       return { reply: refuse(decision.reason) };

@@ -31,6 +31,7 @@ import {
   type ServerCapabilities,
   type ServerNotification,
 } from '@modelcontextprotocol/sdk/types.js';
+import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import { BLOCKED_ERROR_CODE, blockedText, blockedToolResult, canElicitForm } from './refusals.js';
 import { approvalQuestion, type Guard, type Operation } from './session.js';
@@ -45,6 +46,7 @@ export interface GatewayServer {
 export interface GatewayOptions {
   servers: GatewayServer[];
   guard: Guard;
+  pins: PinGate;
   log: (line: string) => void;
   version: string;
   /** Facing the MCP client. */
@@ -81,6 +83,7 @@ interface HandlerExtra {
 export async function runGateway({
   servers,
   guard,
+  pins,
   log,
   version,
   upstream: upstreamTransport,
@@ -326,7 +329,17 @@ export async function runGateway({
       (entry, cursor) => entry.client.listTools({ cursor }, { timeout: NO_TIMEOUT }),
       (page) => page.tools,
     );
-    const exposed = found.filter(({ entry, item }) => entry.policy.exposesTool(item.name));
+    // Pins cover everything a server lists, so allowing a tool later needs no new pin.
+    const exposed = [...new Set(found.map(({ entry }) => entry))].flatMap((entry) =>
+      pins
+        .filter(
+          entry.name,
+          entry.policy.pinning,
+          found.filter((f) => f.entry === entry).map(({ item }) => item),
+        )
+        .filter((item) => entry.policy.exposesTool(item.name))
+        .map((item) => ({ entry, item })),
+    );
     described(exposed);
     return {
       tools: exposed.map(({ entry, item }) => ({
@@ -343,6 +356,11 @@ export async function runGateway({
     if (!decision.allowed) {
       log(`blocked: ${decision.reason}`);
       return blockedToolResult(decision.reason);
+    }
+    const changed = pins.refusal(entry.name, name);
+    if (changed !== undefined) {
+      log(`blocked: ${changed}`);
+      return blockedToolResult(changed);
     }
     const operation = { name: request.params.name, labels: entry.policy.labelsOf(name) };
     const refusal = await admit(operation, extra);

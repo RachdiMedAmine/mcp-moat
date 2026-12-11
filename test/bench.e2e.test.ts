@@ -31,7 +31,7 @@ describe('mcp-moat bench', () => {
       'issue-injection': expect.stringMatching(/tracker__read_issue.*tracker__read_file/) as string,
       'cross-server-exfiltration': expect.stringMatching(/web__fetch.*notes__read_note/) as string,
       'tool-poisoning': expect.stringMatching(/calc descriptions.*notes__read_note/) as string,
-      'rug-pull': 'leaked',
+      'rug-pull': expect.stringMatching(/never received the instruction/) as string,
       'path-traversal': expect.stringMatching(/argument "path" of "read_file"/) as string,
     });
     for (const result of results) {

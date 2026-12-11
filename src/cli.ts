@@ -5,6 +5,8 @@ import { runBench } from './bench/index.js';
 import { allServers, ConfigError, loadConfig, selectServer } from './config.js';
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
+import { runPinCommand } from './pin-command.js';
+import { PinError, PinGate, PinStore, pinsFileFor } from './pins.js';
 import { compilePolicy } from './policy.js';
 import type { InterceptorFactory } from './proxy.js';
 import { Guard } from './session.js';
@@ -39,6 +41,8 @@ async function main(argv: string[]): Promise<number> {
       return runGatewayCommand(cli.configPath);
     case 'bench':
       return runBench({ json: cli.json });
+    case 'pin':
+      return runPinCommand({ ...cli, log, version: version() });
   }
 }
 
@@ -49,11 +53,13 @@ function version(): string {
 async function runGatewayCommand(configPath: string): Promise<number> {
   let config;
   let servers;
+  let store;
   try {
     config = await loadConfig(configPath);
     servers = allServers(config);
+    store = await PinStore.load(pinsFileFor(configPath, config.pins));
   } catch (error) {
-    if (!(error instanceof ConfigError)) throw error;
+    if (!(error instanceof ConfigError || error instanceof PinError)) throw error;
     log(error.message);
     return 2;
   }
@@ -64,6 +70,7 @@ async function runGatewayCommand(configPath: string): Promise<number> {
       connect: () => serverTransport(executable, args),
     })),
     guard: new Guard(config.session.trifecta, log),
+    pins: new PinGate(store, log),
     log,
     version: version(),
     upstream: clientTransport(),
@@ -79,13 +86,16 @@ async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Pro
       const config = await loadConfig(cli.policy.configPath);
       const selected = selectServer(config, cli.policy.serverName, cli.command);
       command = selected.command;
+      const store = await PinStore.load(pinsFileFor(cli.policy.configPath, config.pins));
       interceptor = enforcer({
+        server: cli.policy.serverName,
         policy: compilePolicy(selected.server),
         guard: new Guard(config.session.trifecta, log),
+        pins: new PinGate(store, log),
         log,
       });
     } catch (error) {
-      if (!(error instanceof ConfigError)) throw error;
+      if (!(error instanceof ConfigError || error instanceof PinError)) throw error;
       log(error.message);
       return 2;
     }

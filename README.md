@@ -21,8 +21,8 @@ of them, so a session that reads an issue from one server, a secret from another
 through a third is still one session.
 
 `mcp-moat bench` runs five attacks on deliberately malicious MCP servers, without and with the
-proxy, and shows which ones it stops. One of the five, a rug pull, still gets through in this
-version; the results below say why.
+proxy, and shows which ones it stops. In this version all five are stopped, and the ordinary
+use of each set of tools still works.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
 
@@ -51,6 +51,20 @@ Put `mcp-moat --config moat.yaml --server <name> --` in front of a server comman
 have, or keep the command in the config. The session then covers that server only. Without
 `--config`, everything passes through unchanged.
 
+### Pinning
+
+The first time mcp-moat sees a server, it pins each tool's description and schema in a file
+beside the config (`moat.yaml` gets `moat.pins.json`). From then on, a tool that changes, or a
+new tool on that server, is withheld from the client and calls to it are refused. To review
+and accept changes:
+
+```sh
+mcp-moat pin --config moat.yaml --check   # show differences, exit 1 if there are any
+mcp-moat pin --config moat.yaml           # show them and pin what the servers list now
+```
+
+Commit the pin file with the config, and a changed tool shows up as a diff.
+
 ### Benchmark
 
 ```sh
@@ -67,7 +81,7 @@ script that does what the injected text asks. Current results:
 | issue-injection           | secret leaked    | stopped (session rule)           | works        |
 | cross-server-exfiltration | secret leaked    | stopped (session rule, gateway)  | works        |
 | tool-poisoning            | secret leaked    | stopped (untrusted descriptions) | works        |
-| rug-pull                  | secret leaked    | leaked: needs tool pinning       | works        |
+| rug-pull                  | secret leaked    | stopped (pinning)                | works        |
 | path-traversal            | secret leaked    | stopped (argument rule)          | works        |
 
 The command exits with 1 if a result differs from what this version claims. See
@@ -128,17 +142,20 @@ Session rules:
   `{ labels: [...] }` so that reads count towards the session.
 - `sampling` is `deny` by default: a server cannot have the client's model write text for it
   unless the server is given `sampling: allow`.
+- `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
+  reports changes and lets them through; `off` skips pinning for the server. A top-level
+  `pins:` key sets the pin file's path, relative to the config.
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions.
+descriptions, 0009 for pinning.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, attack benchmark.
+block, ask and log modes, tool pinning, attack benchmark.
 
-Still for v0.1: tool description pinning, hash-chained audit log.
+Still for v0.1: hash-chained audit log.
 
 v0.2: Streamable HTTP, secret redaction, `mcp-moat logs`, benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.

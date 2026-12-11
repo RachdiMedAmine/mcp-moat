@@ -10,13 +10,15 @@ export type CliCommand =
       policy?: { configPath: string; serverName: string };
     }
   | { kind: 'gateway'; configPath: string }
-  | { kind: 'bench'; json: boolean };
+  | { kind: 'bench'; json: boolean }
+  | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean };
 
 export class UsageError extends Error {}
 
 export const USAGE = `Usage: mcp-moat --config <file>
        mcp-moat --config <file> --server <name> [-- <server command> [args...]]
        mcp-moat -- <server command> [args...]
+       mcp-moat pin --config <file> [--server <name>] [--check]
        mcp-moat bench [--json]
 
 With --config alone, mcp-moat starts every server in the policy file and
@@ -28,6 +30,11 @@ With --server, it runs one server and proxies its messages, enforcing that
 server's rules; the command comes from the file unless one is given after
 "--". Without --config, it proxies the command after "--" unchanged.
 
+pin starts the servers in the policy file, shows how their tools differ from
+the pinned definitions, and pins them as they are now. With --check it only
+shows the differences, and exits with 1 if there are any. Until a changed or
+new tool is pinned, mcp-moat withholds it from the client.
+
 bench runs the attack benchmark: fake malicious MCP servers, each attack run
 without and with mcp-moat. It exits with 1 if any result differs from what
 this version claims to stop.
@@ -35,12 +42,14 @@ this version claims to stop.
 Options:
   -c, --config <file>  Policy file (YAML)
   -s, --server <name>  Proxy only this server from the policy file
+      --check          With pin: show differences without pinning
       --json           With bench: print the results as JSON
   -h, --help           Show this help
   -v, --version        Show the version`;
 
 export function parseCliArgs(argv: string[]): CliCommand {
   if (argv[0] === 'bench') return parseBenchArgs(argv.slice(1));
+  if (argv[0] === 'pin') return parsePinArgs(argv.slice(1));
 
   // Everything after the first "--" belongs to the server, even flags that look like ours.
   const separator = argv.indexOf('--');
@@ -101,4 +110,31 @@ function parseBenchArgs(argv: string[]): CliCommand {
   } catch (error) {
     throw new UsageError((error as Error).message);
   }
+}
+
+function parsePinArgs(argv: string[]): CliCommand {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: {
+        config: { type: 'string', short: 'c' },
+        server: { type: 'string', short: 's' },
+        check: { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+  if (values.help) return { kind: 'help' };
+  if (values.config === undefined) throw new UsageError('pin needs --config');
+  return {
+    kind: 'pin',
+    configPath: values.config,
+    serverName: values.server,
+    check: values.check ?? false,
+  };
 }

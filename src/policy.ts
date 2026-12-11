@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import picomatch from 'picomatch';
-import type { ContentRule, Label, ServerConfig } from './config.js';
+import type { ContentRule, Label, PinMode, ServerConfig } from './config.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
 
@@ -18,6 +18,7 @@ export interface ServerPolicy {
   allowsSampling: boolean;
   /** Whether what the server says about its tools, prompts and resources is untrusted text. */
   untrustedDescriptions: boolean;
+  pinning: PinMode;
 }
 
 type Matcher = (value: string) => boolean;
@@ -57,6 +58,7 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
     content: (kind) => content[kind],
     allowsSampling: server.sampling === 'allow',
     untrustedDescriptions: server.descriptions === 'untrusted',
+    pinning: server.pinning,
     checkCall(name, args) {
       if (!exposesTool(name)) {
         return { allowed: false, reason: `tool "${name}" is not allowed by policy` };

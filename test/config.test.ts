@@ -44,6 +44,7 @@ describe('parseConfig', () => {
       resources: 'deny',
       prompts: 'deny',
       sampling: 'deny',
+      pinning: 'block',
     });
     expect(config.session).toEqual({ trifecta: 'block' });
   });
