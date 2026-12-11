@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
+import type { JSONRPCMessage } from '@modelcontextprotocol/client';
 import { parseConfig, type TrifectaMode } from '../src/config.js';
 import { noAudit } from '../src/audit.js';
 import { enforcer } from '../src/enforce.js';

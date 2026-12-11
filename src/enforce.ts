@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
-  ErrorCode,
+  ProtocolErrorCode,
   type JSONRPCMessage,
   type JSONRPCRequest,
   type RequestId,
-} from '@modelcontextprotocol/sdk/types.js';
+} from '@modelcontextprotocol/server';
 import type { Audit } from './audit.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
@@ -96,7 +96,7 @@ class Enforcer {
       if (message.method === 'sampling/createMessage' && !this.policy.allowsSampling) {
         this.log('blocked: a sampling request from the server');
         return {
-          reply: errorReply(message.id, ErrorCode.MethodNotFound, 'sampling is turned off'),
+          reply: errorReply(message.id, ProtocolErrorCode.MethodNotFound, 'sampling is turned off'),
         };
       }
       return { forward: message };
@@ -192,7 +192,7 @@ class Enforcer {
       return {
         reply: errorReply(
           request.id,
-          ErrorCode.MethodNotFound,
+          ProtocolErrorCode.MethodNotFound,
           `${kind} are turned off for this server by mcp-moat policy`,
         ),
       };

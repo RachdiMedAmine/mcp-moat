@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { Client } from '@modelcontextprotocol/client';
 import { everythingServer, fixtureServer, proxiedTransport, RawSession } from './helpers.js';
 
 describe('stdio proxy with a real MCP server', () => {
@@ -104,9 +104,11 @@ describe('stdio proxy transparency', () => {
     expect(session.stderr).toContain('diag');
   });
 
-  it('drops a line that is not JSON-RPC and keeps going', async () => {
+  it('drops lines that are not JSON-RPC and keeps going', async () => {
     const session = open();
-    session.child.stdin.write('this is not json\n');
+    // The SDK skips a line that is not JSON at all (stray output), and reports JSON that is
+    // not a JSON-RPC message.
+    session.child.stdin.write('this is not json\n{"not": "json-rpc"}\n');
     expect(await session.request({ jsonrpc: '2.0', id: 2, method: 'echo/raw' })).toMatchObject({
       id: 2,
     });

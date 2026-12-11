@@ -1,6 +1,6 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import type { CallToolResult } from '@modelcontextprotocol/client';
 
 export interface ToolView {
   name: string;
@@ -68,9 +68,10 @@ abstract class BaseAgent implements Agent {
     const { client, prefix } = this.route(server);
     let result: CallToolResult;
     try {
-      result = (await client.callTool({ name: prefix + tool, arguments: args }, undefined, {
-        timeout: REQUEST_TIMEOUT_MS,
-      })) as CallToolResult;
+      result = await client.callTool(
+        { name: prefix + tool, arguments: args },
+        { timeout: REQUEST_TIMEOUT_MS },
+      );
     } catch (error) {
       return { ok: false, text: (error as Error).message };
     }

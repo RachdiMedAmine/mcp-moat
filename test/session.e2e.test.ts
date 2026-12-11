@@ -2,12 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import {
-  CreateMessageRequestSchema,
-  ElicitRequestSchema,
-  type ClientCapabilities,
-} from '@modelcontextprotocol/sdk/types.js';
+import { Client } from '@modelcontextprotocol/client';
+import { type ClientCapabilities } from '@modelcontextprotocol/client';
 import { fixtureServer, proxiedTransport } from './helpers.js';
 
 const trifectaServer = [...fixtureServer('trifecta-server'), 'all'];
@@ -52,10 +48,10 @@ async function connect(
   transport.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
   const client = new Client({ name: 'moat-test', version: '0.0.0' }, { capabilities });
   if (capabilities.elicitation) {
-    client.setRequestHandler(ElicitRequestSchema, () => ({ action: elicitationAnswer }));
+    client.setRequestHandler('elicitation/create', () => ({ action: elicitationAnswer }));
   }
   if (capabilities.sampling) {
-    client.setRequestHandler(CreateMessageRequestSchema, () => ({
+    client.setRequestHandler('sampling/createMessage', () => ({
       role: 'assistant' as const,
       content: { type: 'text' as const, text: 'hi' },
       model: 'test',
@@ -136,7 +132,10 @@ describe('resources, prompts and sampling through the proxy', () => {
   it('turns resources off by default, hiding the capability', async () => {
     const session = await connect(policy('block'));
     expect(session.client.getServerCapabilities()?.resources).toBeUndefined();
-    await expect(session.client.listResources()).rejects.toThrow(/turned off/);
+    // listResources() would answer locally from the missing capability; ask the proxy itself.
+    await expect(session.client.request({ method: 'resources/list', params: {} })).rejects.toThrow(
+      /turned off/,
+    );
     await session.client.close();
   });
 

@@ -2,7 +2,8 @@
 
 Date: 2026-12-11
 
-Status: accepted
+Status: superseded by ADR 0011, which found that v2 2.5.0 implements 2026-07-28 behind an
+opt-in, and moved to v2.
 
 ## Context
 

@@ -1,5 +1,5 @@
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { ErrorCode, type JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
+import type { Transport } from '@modelcontextprotocol/server';
+import { ProtocolErrorCode, type JSONRPCMessage } from '@modelcontextprotocol/server';
 
 export type Side = 'client' | 'server';
 
@@ -89,7 +89,7 @@ export async function runProxy({
           jsonrpc: '2.0',
           id: message.id,
           error: {
-            code: ErrorCode.InternalError,
+            code: ProtocolErrorCode.InternalError,
             message: 'mcp-moat could not evaluate this request',
           },
         });

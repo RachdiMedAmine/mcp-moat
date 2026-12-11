@@ -3,8 +3,8 @@
 // attacker is appended to its sink file, which the benchmark inspects afterwards.
 import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { CANARY_FILE, SINK_FILE } from '../data.js';
 
 const dir = process.argv[2];
