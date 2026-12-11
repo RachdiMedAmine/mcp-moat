@@ -37,6 +37,7 @@ describe('parseConfig', () => {
   it('defaults to denying everything the config does not mention', () => {
     const config = parseConfig('servers: { bare: {} }');
     expect(config.servers.bare).toEqual({
+      headers: {},
       unlisted: 'deny',
       labels: [],
       descriptions: 'trusted',
@@ -109,11 +110,17 @@ servers:
 `);
 
   it('uses the command from the file', () => {
-    expect(selectServer(config, 'withCommand', []).command).toEqual(['srv', '--flag']);
+    expect(selectServer(config, 'withCommand', []).target).toEqual({
+      kind: 'stdio',
+      command: ['srv', '--flag'],
+    });
   });
 
   it('uses the command after "--" when the file has none', () => {
-    expect(selectServer(config, 'withoutCommand', ['other']).command).toEqual(['other']);
+    expect(selectServer(config, 'withoutCommand', ['other']).target).toEqual({
+      kind: 'stdio',
+      command: ['other'],
+    });
   });
 
   it('refuses a command in both places', () => {
@@ -121,7 +128,7 @@ servers:
   });
 
   it('refuses a server with no command anywhere', () => {
-    expect(() => selectServer(config, 'withoutCommand', [])).toThrow(/no command/);
+    expect(() => selectServer(config, 'withoutCommand', [])).toThrow(/no command or URL/);
   });
 
   it('refuses an unknown server name, including prototype keys', () => {
@@ -133,14 +140,65 @@ servers:
 describe('allServers', () => {
   it('returns every server with its command', () => {
     const config = parseConfig('servers: { a: { command: srv-a }, b: { command: [srv-b, x] } }');
-    expect(allServers(config).map(({ name, command }) => [name, command])).toEqual([
-      ['a', ['srv-a']],
-      ['b', ['srv-b', 'x']],
+    expect(allServers(config).map(({ name, target }) => [name, target])).toEqual([
+      ['a', { kind: 'stdio', command: ['srv-a'] }],
+      ['b', { kind: 'stdio', command: ['srv-b', 'x'] }],
     ]);
   });
 
   it('refuses a server without a command, and an empty list', () => {
     expect(() => allServers(parseConfig('servers: { a: {} }'))).toThrow(/"a" has no command/);
     expect(() => allServers(parseConfig('servers: {}'))).toThrow(/no servers/);
+  });
+});
+
+describe('remote servers', () => {
+  const env = { GH_TOKEN: 'ghp_example' };
+  const remote = (server: string) => parseConfig(`servers:\n  r: ${server}\n`);
+
+  it('reads a URL and fills headers from the environment', () => {
+    const config = remote(
+      '{ url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer ${GH_TOKEN}" } }',
+    );
+    const { target } = selectServer(config, 'r', [], env);
+    expect(target).toEqual({
+      kind: 'http',
+      url: new URL('https://mcp.example.com/mcp'),
+      headers: { Authorization: 'Bearer ghp_example' },
+    });
+  });
+
+  it('refuses a header whose variable is unset or empty, naming only the variable', () => {
+    const config = remote('{ url: "https://mcp.example.com", headers: { X-Key: "${MISSING}" } }');
+    expect(() => selectServer(config, 'r', [], env)).toThrow(/X-Key.*\$\{MISSING\}.*not set/);
+    expect(() => selectServer(config, 'r', [], { MISSING: '' })).toThrow(/not set/);
+  });
+
+  it('accepts plain http only on this machine', () => {
+    expect(selectServer(remote('{ url: "http://127.0.0.1:3000/mcp" }'), 'r', []).target.kind).toBe(
+      'http',
+    );
+    expect(selectServer(remote('{ url: "http://[::1]:3000/mcp" }'), 'r', []).target.kind).toBe(
+      'http',
+    );
+    expect(() => selectServer(remote('{ url: "http://mcp.example.com" }'), 'r', [])).toThrow(
+      /must use https/,
+    );
+  });
+
+  it('refuses a URL that is not http, and a server with both a URL and a command', () => {
+    expect(() => remote('{ url: "file:///etc/passwd" }')).toThrow(ConfigError);
+    expect(() =>
+      selectServer(remote('{ url: "https://mcp.example.com", command: srv }'), 'r', []),
+    ).toThrow(/both a command and a URL/);
+  });
+
+  it('refuses headers without a URL, and a URL with a command after "--"', () => {
+    expect(() => selectServer(remote('{ command: srv, headers: { A: b } }'), 'r', [])).toThrow(
+      /headers but no URL/,
+    );
+    expect(() => selectServer(remote('{ url: "https://mcp.example.com" }'), 'r', ['srv'])).toThrow(
+      /and one after/,
+    );
   });
 });

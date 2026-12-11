@@ -1,43 +1,5 @@
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
-import { runProxy, type InterceptorFactory } from './proxy.js';
-
-export interface StdioProxyOptions {
-  command: string;
-  args: string[];
-  interceptor?: InterceptorFactory | undefined;
-  log: (line: string) => void;
-}
-
-export class ServerStartError extends Error {}
-
-export async function runStdioProxy({
-  command,
-  args,
-  interceptor,
-  log,
-}: StdioProxyOptions): Promise<void> {
-  const server = serverTransport(command, args);
-  const client = clientTransport();
-
-  let startError: Error | undefined;
-  try {
-    await runProxy({
-      client,
-      server,
-      interceptor,
-      onError: (side, error) => {
-        // On Windows, cross-spawn (used by the SDK) runs commands through cmd.exe, so a missing
-        // command still "spawns" and the ENOENT arrives later as an error event.
-        if (side === 'server' && isSpawnError(error)) startError = error;
-        log(`${side} side: ${error.message}`);
-      },
-    });
-  } catch (error) {
-    throw new ServerStartError(String(error));
-  }
-  if (startError) throw new ServerStartError(startError.message);
-}
 
 /** Starts a server as a child process, with stdio as its transport. */
 export function serverTransport(command: string, args: string[]): StdioClientTransport {
@@ -63,15 +25,18 @@ export function clientTransport(): StdioServerTransport {
   return transport;
 }
 
-function isSpawnError(error: Error): boolean {
+export function isSpawnError(error: Error): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return code === 'ENOENT' || code === 'EACCES';
 }
 
+/** Read by mcp-moat when it listens over HTTP; servers have no business seeing it. */
+export const TOKEN_VARIABLE = 'MCP_MOAT_TOKEN';
+
 function inheritedEnv(): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined) env[key] = value;
+    if (value !== undefined && key !== TOKEN_VARIABLE) env[key] = value;
   }
   return env;
 }

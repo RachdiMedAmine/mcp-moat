@@ -8,7 +8,7 @@ kept next to the code and updated in the same commit as any change that moves a 
 Single-server mode:
 
 ```
-MCP client (host + model)  <-- stdio -->  mcp-moat  <-- stdio -->  MCP server
+MCP client (host + model)  <-- stdio or HTTP -->  mcp-moat  <-- stdio or HTTP -->  MCP server
 ```
 
 Gateway mode:
@@ -16,11 +16,12 @@ Gateway mode:
 ```
                                                     <-- stdio -->  MCP server A
 MCP client (host + model)  <-- stdio -->  mcp-moat  <-- stdio -->  MCP server B
-                                                    <-- stdio -->  MCP server C
+                                                    <-- HTTP  -->  remote MCP server C
 ```
 
 The client starts mcp-moat instead of the server, and mcp-moat starts the server (or, in
-gateway mode, every server in the config) as its own child process. Every message between the
+gateway mode, every server in the config) as its own child process, or connects to it by URL.
+With `--listen`, clients reach mcp-moat over HTTP on a loopback port instead of starting it. Every message between the
 client and a server passes through mcp-moat, which can forward it, change it, answer it
 itself, or drop it. It sees messages and nothing else.
 
@@ -56,7 +57,11 @@ issue or ticket told the agent to read private data and write it somewhere the a
 It can poison descriptions, change them after the user has approved the server ("rug pull"),
 and return injected instructions.
 
-**Not considered:** a local attacker who can already edit the user's config or binaries.
+**A3, the web page.** Runs in the user's browser while mcp-moat listens on a loopback port. It
+can send requests to that port, and with DNS rebinding make them look same-origin.
+
+**Not considered:** a local attacker who can already edit the user's config or binaries, or
+read the environment of the user's processes.
 
 ## Threats and how mcp-moat responds
 
@@ -72,6 +77,8 @@ and return injected instructions.
 | Instructions hidden in the descriptions of a server nobody vetted                      | `descriptions: untrusted`: the server's descriptions count as untrusted content in the session                                  | v0.1   |
 | Tool description changed after the user approved the server                            | Pinning: each tool's definition is pinned on first use; a changed or new tool is withheld until `mcp-moat pin` accepts it       | v0.1   |
 | Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                                               | v0.2   |
+| A web page or another local program talking to a listening mcp-moat                    | Loopback only, a bearer token from the environment, and `Host`/`Origin` checks (ADR 0012)                                       | v0.2   |
+| Server tokens leaking through the config, logs or the wrong server                     | Header values come from environment variables, are never logged, and are sent only to `https` URLs or this machine              | v0.2   |
 | No record of what an agent did                                                         | Audit log of every decision; each entry includes the hash of the previous one, so edits and deletions are detectable (ADR 0010) | v0.1   |
 
 The benchmark (`mcp-moat bench`) turns each row into a scenario with a malicious fake server,
@@ -105,6 +112,12 @@ so the table can be checked rather than believed.
   after resolving `..`. A symlink inside an allowed directory that leads outside it is not
   detected (see ADR 0003).
 
+- **OAuth.** Remote servers that need an OAuth flow cannot be put behind mcp-moat yet.
+- **A remote server reached directly.** For a hosted server, the client can usually reach the
+  URL itself. Session rules hold only if the URL and token are given to mcp-moat alone.
+- **Session state across MCP sessions.** A client that starts a new MCP session, or one that
+  is closed after 30 idle minutes, starts with a clean session state (ADR 0012).
+
 ## Failure behaviour
 
 mcp-moat fails closed. If it exits, the client loses the servers behind it. A message that is
@@ -113,3 +126,5 @@ policy can apply to something unreadable. If the policy code itself fails on a m
 message is not forwarded and a request gets an error. In `ask` mode, anything other than an
 explicit accept (decline, cancel, an error, a client without elicitation) refuses the call.
 In gateway mode, a server that fails to start is left out rather than taking the others down.
+A request a remote server does not accept gets an error rather than no answer. Over `--listen`,
+a request without the right token, `Host` or `Origin` is refused before it is read.

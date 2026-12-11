@@ -34,6 +34,22 @@ describe('parseCliArgs', () => {
     });
   });
 
+  it('serves clients over HTTP with --listen, in every proxy mode', () => {
+    expect(parseCliArgs(['--config', 'moat.yaml', '--listen', '127.0.0.1:8931'])).toEqual({
+      kind: 'gateway',
+      configPath: 'moat.yaml',
+      listen: { host: '127.0.0.1', port: 8931 },
+    });
+    expect(parseCliArgs(['-l', '[::1]:0', '--', 'srv'])).toEqual({
+      kind: 'proxy',
+      command: ['srv'],
+      listen: { host: '::1', port: 0 },
+    });
+    for (const bad of ['8931', '127.0.0.1', '127.0.0.1:70000', 'host:port', '::1:80']) {
+      expect(() => parseCliArgs(['--listen', bad, '--', 'srv'])).toThrow(UsageError);
+    }
+  });
+
   it('pins tools from a config, optionally for one server or as a check', () => {
     expect(parseCliArgs(['pin', '--config', 'moat.yaml'])).toEqual({
       kind: 'pin',

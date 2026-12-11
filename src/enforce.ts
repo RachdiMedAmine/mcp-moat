@@ -287,14 +287,18 @@ class Enforcer {
         this.held.delete(request.id);
         this.questions.delete(questionId);
         this.guard.declined(operation, reason, 'the call was cancelled');
-        this.io.send('client', {
-          jsonrpc: '2.0',
-          method: 'notifications/cancelled',
-          params: {
-            requestId: questionId,
-            reason: 'the call waiting for this answer was cancelled',
+        this.io.send(
+          'client',
+          {
+            jsonrpc: '2.0',
+            method: 'notifications/cancelled',
+            params: {
+              requestId: questionId,
+              reason: 'the call waiting for this answer was cancelled',
+            },
           },
-        });
+          request.id,
+        );
         // A cancelled request gets no response.
         resolve({ drop: true });
       });
@@ -312,15 +316,20 @@ class Enforcer {
         this.guard.declined(operation, reason, why);
         resolve({ reply: refuse(`${reason}; ${why}`) });
       });
-      this.io.send('client', {
-        jsonrpc: '2.0',
-        id: questionId,
-        method: 'elicitation/create',
-        params: {
-          message: approvalQuestion(reason),
-          requestedSchema: { type: 'object', properties: {} },
+      // Sent as part of the held call, so over HTTP it arrives on that call's stream.
+      this.io.send(
+        'client',
+        {
+          jsonrpc: '2.0',
+          id: questionId,
+          method: 'elicitation/create',
+          params: {
+            message: approvalQuestion(reason),
+            requestedSchema: { type: 'object', properties: {} },
+          },
         },
-      });
+        request.id,
+      );
     });
   }
 }

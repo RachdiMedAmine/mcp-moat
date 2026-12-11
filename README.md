@@ -34,6 +34,9 @@ mcp-moat --config moat.yaml --server <name>    # one server from the file
 mcp-moat -- <server command> [args...]         # one server, no rules
 ```
 
+Each of these talks to the client over stdin and stdout. Add `--listen 127.0.0.1:<port>` to
+serve clients over Streamable HTTP instead (see "Over HTTP" below).
+
 ### Gateway mode
 
 Point the MCP client at mcp-moat alone:
@@ -50,6 +53,32 @@ named `<server>__<tool>`, such as `github__get_issue`. All calls share one sessi
 Put `mcp-moat --config moat.yaml --server <name> --` in front of a server command you already
 have, or keep the command in the config. The session then covers that server only. Without
 `--config`, everything passes through unchanged.
+
+### Over HTTP
+
+Servers in the config can be remote, reached over Streamable HTTP:
+
+```yaml
+servers:
+  tracker:
+    url: https://mcp.example.com/mcp
+    headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' }
+```
+
+`${NAME}` is read from the environment when mcp-moat starts, so tokens stay out of the file.
+URLs must use `https` unless they point at this machine. OAuth flows are not supported yet.
+
+mcp-moat can also serve clients over HTTP:
+
+```sh
+export MCP_MOAT_TOKEN=$(openssl rand -hex 32)
+mcp-moat --config moat.yaml --listen 127.0.0.1:8931
+```
+
+Clients connect to `http://127.0.0.1:8931/mcp` and send `Authorization: Bearer
+$MCP_MOAT_TOKEN`. Only loopback addresses are accepted, and requests from web pages
+(`Host` or `Origin` not local) are refused. Each client session gets its own servers, session
+state and audit log, exactly as with stdio. The reasoning is in ADR 0012.
 
 ### Pinning
 
@@ -133,6 +162,7 @@ Tool rules:
   letter are matched as paths, after resolving `..`, so `~/projects/../.ssh/id_rsa` is refused.
 - `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
   argument contains spaces. In single-server mode it can also be given after `--`.
+- `url` replaces `command` for a remote server; `headers` go with it.
 - Server names are letters, digits and `-`.
 
 Session rules:
@@ -163,16 +193,17 @@ Session rules:
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions, 0009 for pinning, 0010 for the audit log.
+descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, hash-chained audit log, attack benchmark.
+block, ask and log modes, tool pinning, hash-chained audit log, attack benchmark, Streamable
+HTTP to servers and from clients.
 
 Still for v0.1: npm publish.
 
-v0.2: Streamable HTTP, secret redaction, `mcp-moat logs`, benchmark results that include
+v0.2: secret redaction, `mcp-moat logs`, benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.
 
 v0.3: optional injection-detection model, policy packs, Docker image.

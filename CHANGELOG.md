@@ -29,6 +29,12 @@ All notable changes are listed here. The format follows
   exfiltration, tool poisoning, rug pull, path traversal), each run without and with the
   proxy, with an ordinary task that must keep working.
 
+- Remote servers: a server in the config can have a `url`, reached over Streamable HTTP, with
+  `headers` whose `${NAME}` values come from the environment (ADR 0012).
+- `--listen host:port` serves clients over Streamable HTTP on a loopback address, with a bearer
+  token from `MCP_MOAT_TOKEN`, Host and Origin checks, and one moat session per client
+  session.
+
 ### Changed
 
 - Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`

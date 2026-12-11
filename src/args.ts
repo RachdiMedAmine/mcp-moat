@@ -1,5 +1,11 @@
 import { parseArgs } from 'node:util';
 
+/** Where to serve clients over Streamable HTTP instead of stdin and stdout. */
+export interface ListenAddress {
+  host: string;
+  port: number;
+}
+
 export type CliCommand =
   | { kind: 'help' }
   | { kind: 'version' }
@@ -8,17 +14,18 @@ export type CliCommand =
       /** Server command from after "--"; empty when the config provides it. */
       command: string[];
       policy?: { configPath: string; serverName: string };
+      listen?: ListenAddress;
     }
-  | { kind: 'gateway'; configPath: string }
+  | { kind: 'gateway'; configPath: string; listen?: ListenAddress }
   | { kind: 'bench'; json: boolean }
   | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean }
   | { kind: 'audit'; paths: string[] };
 
 export class UsageError extends Error {}
 
-export const USAGE = `Usage: mcp-moat --config <file>
-       mcp-moat --config <file> --server <name> [-- <server command> [args...]]
-       mcp-moat -- <server command> [args...]
+export const USAGE = `Usage: mcp-moat --config <file> [--listen <host:port>]
+       mcp-moat --config <file> --server <name> [--listen <host:port>] [-- <command> [args...]]
+       mcp-moat [--listen <host:port>] -- <server command> [args...]
        mcp-moat pin --config <file> [--server <name>] [--check]
        mcp-moat audit <log file or folder>...
        mcp-moat bench [--json]
@@ -30,7 +37,14 @@ as a prefix: <server>__<tool>.
 
 With --server, it runs one server and proxies its messages, enforcing that
 server's rules; the command comes from the file unless one is given after
-"--". Without --config, it proxies the command after "--" unchanged.
+"--". Without --config, it proxies the command after "--" unchanged. A server
+in the file can be remote: a url, reached over Streamable HTTP, in place of a
+command.
+
+With --listen, clients connect over Streamable HTTP at http://<host:port>/mcp
+instead of stdin and stdout, and each client session gets its own servers,
+session tracking and audit log. The address must be on this machine, and
+clients must send the token in MCP_MOAT_TOKEN as "Authorization: Bearer".
 
 pin starts the servers in the policy file, shows how their tools differ from
 the pinned definitions, and pins them as they are now. With --check it only
@@ -48,6 +62,7 @@ this version claims to stop.
 Options:
   -c, --config <file>  Policy file (YAML)
   -s, --server <name>  Proxy only this server from the policy file
+  -l, --listen <addr>  Serve clients over HTTP on host:port, e.g. 127.0.0.1:8931
       --check          With pin: show differences without pinning
       --json           With bench: print the results as JSON
   -h, --help           Show this help
@@ -70,6 +85,7 @@ export function parseCliArgs(argv: string[]): CliCommand {
       options: {
         config: { type: 'string', short: 'c' },
         server: { type: 'string', short: 's' },
+        listen: { type: 'string', short: 'l' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -83,6 +99,7 @@ export function parseCliArgs(argv: string[]): CliCommand {
   if (values.help) return { kind: 'help' };
   if (values.version) return { kind: 'version' };
 
+  const listen = values.listen === undefined ? {} : { listen: parseListen(values.listen) };
   if (values.server !== undefined && values.config === undefined) {
     throw new UsageError('--server needs --config');
   }
@@ -90,19 +107,30 @@ export function parseCliArgs(argv: string[]): CliCommand {
     if (command.length > 0) {
       throw new UsageError('a command after "--" needs --server, to say which server it runs');
     }
-    return { kind: 'gateway', configPath: values.config };
+    return { kind: 'gateway', configPath: values.config, ...listen };
   }
   if (values.config !== undefined && values.server !== undefined) {
     return {
       kind: 'proxy',
       command,
       policy: { configPath: values.config, serverName: values.server },
+      ...listen,
     };
   }
   if (command.length === 0) {
     throw new UsageError('missing server command after "--"');
   }
-  return { kind: 'proxy', command };
+  return { kind: 'proxy', command, ...listen };
+}
+
+function parseListen(value: string): ListenAddress {
+  const match = /^(?:\[([^\]]+)\]|([^:]+)):(\d{1,5})$/.exec(value);
+  const port = Number(match?.[3]);
+  const host = match?.[1] ?? match?.[2];
+  if (host === undefined || !Number.isInteger(port) || port > 65535) {
+    throw new UsageError(`--listen wants host:port, such as 127.0.0.1:8931, not "${value}"`);
+  }
+  return { host, port };
 }
 
 function parseBenchArgs(argv: string[]): CliCommand {

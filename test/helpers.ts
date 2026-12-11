@@ -21,6 +21,56 @@ export function proxyArgs(moatArgs: string[], server: string[]): string[] {
   return [...TSX, 'src/cli.ts', ...moatArgs, '--', ...server];
 }
 
+/** mcp-moat's own arguments, with no server command after them. */
+export const moatArgs = (args: string[]): string[] => [...TSX, 'src/cli.ts', ...args];
+
+export interface Started {
+  child: ChildProcessWithoutNullStreams;
+  /** The first match of the pattern the caller waited for. */
+  match: RegExpExecArray;
+  output: () => string;
+  stop: () => Promise<void>;
+}
+
+/**
+ * Starts a process and waits until its stdout or stderr matches `ready`, such as the line a
+ * server prints once it listens. Rejects if the process exits first.
+ */
+export async function startProcess(
+  args: string[],
+  ready: RegExp,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Started> {
+  const child = spawn(process.execPath, args, { env });
+  let output = '';
+  const exited = new Promise<void>((resolve) =>
+    child.once('exit', () => {
+      resolve();
+    }),
+  );
+  const match = await new Promise<RegExpExecArray>((resolve, reject) => {
+    const onData = (chunk: Buffer) => {
+      output += chunk.toString();
+      const found = ready.exec(output);
+      if (found) resolve(found);
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    void exited.then(() => {
+      reject(new Error(`exited before it was ready:\n${output}`));
+    });
+  });
+  return {
+    child,
+    match,
+    output: () => output,
+    stop: async () => {
+      if (child.exitCode === null) child.kill();
+      await exited;
+    },
+  };
+}
+
 /** An SDK client transport that talks to the real server through mcp-moat. */
 export function proxiedTransport(moatArgs: string[], server: string[]): StdioClientTransport {
   return new StdioClientTransport({

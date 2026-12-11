@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/client';
 import type { Tool } from '@modelcontextprotocol/client';
-import { allServers, ConfigError, loadConfig } from './config.js';
+import { allServers, ConfigError, loadConfig, type Target } from './config.js';
 import { canonical } from './canonical.js';
 import {
   compare,
@@ -11,7 +11,7 @@ import {
   type ToolChange,
   type ToolDefinition,
 } from './pins.js';
-import { serverTransport } from './stdio.js';
+import { openTarget } from './targets.js';
 
 export interface PinCommandOptions {
   configPath: string;
@@ -47,14 +47,14 @@ export async function runPinCommand(options: PinCommandOptions): Promise<number>
 
   const lines: string[] = [];
   let differences = 0;
-  for (const { name, server, command } of servers) {
+  for (const { name, server, target } of servers) {
     if (server.pinning === 'off') {
       lines.push(`${name}: pinning is off`);
       continue;
     }
     let tools: Tool[];
     try {
-      tools = await listTools(command, options.version);
+      tools = await listTools(target, options.version);
     } catch (error) {
       log(`could not list the tools of "${name}": ${(error as Error).message}`);
       return 1;
@@ -74,10 +74,9 @@ export async function runPinCommand(options: PinCommandOptions): Promise<number>
   return check && differences > 0 ? 1 : 0;
 }
 
-async function listTools(command: string[], version: string): Promise<Tool[]> {
-  const [executable = '', ...args] = command;
+async function listTools(target: Target, version: string): Promise<Tool[]> {
   const client = new Client({ name: 'mcp-moat', version });
-  await client.connect(serverTransport(executable, args));
+  await client.connect(openTarget(target));
   try {
     const tools: Tool[] = [];
     const seen = new Set<string>();

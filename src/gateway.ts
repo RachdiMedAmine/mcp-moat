@@ -32,6 +32,8 @@ export interface GatewayOptions {
   version: string;
   /** Facing the MCP client. */
   upstream: Transport;
+  /** Called once the gateway is listening to its client. */
+  ready?: () => void;
 }
 
 /** Tools and prompts are exposed as "<server>__<name>"; server names cannot contain "_". */
@@ -63,6 +65,7 @@ export async function runGateway({
   log,
   version,
   upstream: upstreamTransport,
+  ready: listening,
 }: GatewayOptions): Promise<void> {
   const exposes = (kind: ContentKind) => servers.some((s) => s.policy.content(kind).exposed);
   const capabilities: ServerCapabilities = { tools: { listChanged: true }, logging: {} };
@@ -218,7 +221,8 @@ export async function runGateway({
       return `${reason}; ${why}`;
     }
     try {
-      const answer = await upstream.request(
+      // Sent as part of the call it is about, so over HTTP it arrives on that call's stream.
+      const answer = await ctx.mcpReq.send(
         {
           method: 'elicitation/create',
           params: {
@@ -505,6 +509,7 @@ export async function runGateway({
       });
   };
   await upstream.connect(upstreamTransport);
+  listening?.();
   return done;
 }
 
