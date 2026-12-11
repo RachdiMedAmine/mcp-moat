@@ -9,3 +9,5 @@ All notable changes are listed here. The format follows
 ### Added
 
 - `mcp-moat -- <command>` runs an MCP server over stdio and relays its messages unchanged.
+- `--config` and `--server` enforce per-server tool allow/deny lists and argument rules from a
+  YAML file.

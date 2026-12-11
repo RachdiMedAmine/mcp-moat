@@ -39,6 +39,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/server-everything": "^2.4.1",
+    "@modelcontextprotocol/server-filesystem": "^2.4.3",
     "@types/node": "^20.19.43",
     "@types/picomatch": "^4.0.3",
     "eslint": "^10.16.0",

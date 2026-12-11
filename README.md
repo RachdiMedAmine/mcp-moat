@@ -25,9 +25,40 @@ See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope
 
 ```sh
 mcp-moat -- <server command> [args...]
+mcp-moat --config moat.yaml --server <name> [-- <server command> [args...]]
 ```
 
 In an MCP client config, put `mcp-moat --` in front of the server command you already have.
+Without `--config` the proxy passes everything through unchanged.
+
+With a config file, the named server's tool rules are enforced:
+
+```yaml
+servers:
+  files:
+    command: npx -y @modelcontextprotocol/server-filesystem /home/me/projects
+    tools:
+      read_text_file: { labels: [private], args: { path: '~/projects/**' } }
+      read_multiple_files: { args: { paths: '~/projects/**' } }
+      write_file: deny
+  github:
+    command: npx -y @modelcontextprotocol/server-github
+    tools:
+      get_issue: { labels: [untrusted] }
+      create_issue: { labels: [egress], args: { repo: 'myorg/*' } }
+```
+
+- Tools a server does not list are denied, unless the server sets `unlisted: allow`.
+- Denied tools are removed from `tools/list`, and calls to them are refused with a tool
+  result the model can read.
+- `args` rules are globs on top-level arguments. Patterns starting with `/`, `~/` or a drive
+  letter are matched as paths, after resolving `..`, so `~/projects/../.ssh/id_rsa` is refused.
+- `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
+  argument contains spaces. It can also be given after `--` instead.
+- Labels are accepted but not enforced yet.
+
+The full rules and their trade-offs are in
+[docs/decisions/0003-tool-policy-semantics.md](docs/decisions/0003-tool-policy-semantics.md).
 
 ## Roadmap
 

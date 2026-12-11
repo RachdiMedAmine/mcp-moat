@@ -5,17 +5,31 @@ describe('parseCliArgs', () => {
   it('takes the server command from after "--"', () => {
     expect(parseCliArgs(['--', 'npx', '-y', 'some-server', '/tmp'])).toEqual({
       kind: 'proxy',
-      command: 'npx',
-      args: ['-y', 'some-server', '/tmp'],
+      command: ['npx', '-y', 'some-server', '/tmp'],
     });
   });
 
   it('passes flags after "--" to the server untouched', () => {
     expect(parseCliArgs(['--', 'server', '--help', '--', 'x'])).toEqual({
       kind: 'proxy',
-      command: 'server',
-      args: ['--help', '--', 'x'],
+      command: ['server', '--help', '--', 'x'],
     });
+  });
+
+  it('accepts a policy file with or without a command', () => {
+    expect(parseCliArgs(['--config', 'moat.yaml', '--server', 'files'])).toEqual({
+      kind: 'proxy',
+      command: [],
+      policy: { configPath: 'moat.yaml', serverName: 'files' },
+    });
+    expect(parseCliArgs(['-c', 'moat.yaml', '-s', 'files', '--', 'srv'])).toMatchObject({
+      command: ['srv'],
+    });
+  });
+
+  it('requires --config and --server together', () => {
+    expect(() => parseCliArgs(['--config', 'moat.yaml', '--', 'srv'])).toThrow(UsageError);
+    expect(() => parseCliArgs(['--server', 'files', '--', 'srv'])).toThrow(UsageError);
   });
 
   it('recognises --help and --version', () => {

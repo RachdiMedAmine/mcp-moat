@@ -75,6 +75,9 @@ so the table can be checked rather than believed.
   reviewing it catches it.
 - **Covert channels.** Data encoded in the choice, order or timing of otherwise allowed calls.
 - **Wrong labels.** The session rules are exactly as good as the labels in the config.
+- **What a path argument really points to.** Path rules judge the string the model sent,
+  after resolving `..`. A symlink inside an allowed directory that leads outside it is not
+  detected (see ADR 0003).
 
 ## Failure behaviour
 

@@ -1,16 +1,22 @@
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { runProxy } from './proxy.js';
+import { runProxy, type Interceptor } from './proxy.js';
 
 export interface StdioProxyOptions {
   command: string;
   args: string[];
+  interceptor?: Interceptor | undefined;
   log: (line: string) => void;
 }
 
 export class ServerStartError extends Error {}
 
-export async function runStdioProxy({ command, args, log }: StdioProxyOptions): Promise<void> {
+export async function runStdioProxy({
+  command,
+  args,
+  interceptor,
+  log,
+}: StdioProxyOptions): Promise<void> {
   const server = new StdioClientTransport({
     command,
     args,
@@ -33,6 +39,7 @@ export async function runStdioProxy({ command, args, log }: StdioProxyOptions): 
     await runProxy({
       client,
       server,
+      interceptor,
       onError: (side, error) => {
         // On Windows, cross-spawn (used by the SDK) runs commands through cmd.exe, so a missing
         // command still "spawns" and the ENOENT arrives later as an error event.

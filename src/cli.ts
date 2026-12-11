@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
-import { parseCliArgs, USAGE, UsageError } from './args.js';
+import { parseCliArgs, USAGE, UsageError, type CliCommand } from './args.js';
+import { ConfigError, loadConfig, selectServer } from './config.js';
+import { policyInterceptor } from './enforce.js';
+import { compilePolicy } from './policy.js';
+import type { Interceptor } from './proxy.js';
 import { runStdioProxy, ServerStartError } from './stdio.js';
 
 const log = (line: string) => {
@@ -29,15 +33,36 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'proxy':
-      try {
-        await runStdioProxy({ command: cli.command, args: cli.args, log });
-      } catch (error) {
-        if (!(error instanceof ServerStartError)) throw error;
-        log(`could not start ${cli.command}: ${error.message}`);
-        return 1;
-      }
-      return 0;
+      return runProxyCommand(cli);
   }
+}
+
+async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Promise<number> {
+  let command = cli.command;
+  let interceptor: Interceptor | undefined;
+  if (cli.policy) {
+    try {
+      const config = await loadConfig(cli.policy.configPath);
+      const selected = selectServer(config, cli.policy.serverName, cli.command);
+      command = selected.command;
+      interceptor = policyInterceptor(compilePolicy(selected.server), log);
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error;
+      log(error.message);
+      return 2;
+    }
+  }
+
+  const [executable, ...args] = command;
+  if (executable === undefined) throw new Error('no server command after argument checks');
+  try {
+    await runStdioProxy({ command: executable, args, interceptor, log });
+  } catch (error) {
+    if (!(error instanceof ServerStartError)) throw error;
+    log(`could not start ${executable}: ${error.message}`);
+    return 1;
+  }
+  return 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));
