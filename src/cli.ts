@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError, type CliCommand } from './args.js';
+import { runAuditCommand } from './audit-command.js';
+import { auditDirFor, AuditLog, noAudit, type Audit } from './audit.js';
 import { runBench } from './bench/index.js';
-import { allServers, ConfigError, loadConfig, selectServer } from './config.js';
+import { allServers, ConfigError, loadConfig, selectServer, type Config } from './config.js';
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
 import { runPinCommand } from './pin-command.js';
@@ -43,6 +45,8 @@ async function main(argv: string[]): Promise<number> {
       return runBench({ json: cli.json });
     case 'pin':
       return runPinCommand({ ...cli, log, version: version() });
+    case 'audit':
+      return runAuditCommand(cli.paths);
   }
 }
 
@@ -50,48 +54,91 @@ function version(): string {
   return (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 }
 
+/** Opens this session's audit log, last, so that a config error leaves no empty log behind. */
+function openAudit(
+  configPath: string,
+  config: Config,
+  mode: 'gateway' | 'proxy',
+  servers: string[],
+): Audit {
+  if (config.audit === 'off') return noAudit;
+  let audit;
+  try {
+    audit = AuditLog.open(auditDirFor(configPath, config.audit.dir), {
+      fullArguments: config.audit.arguments === 'full',
+      log,
+    });
+  } catch (error) {
+    throw new ConfigError(`cannot create the audit log: ${(error as Error).message}`);
+  }
+  audit.record({
+    event: 'start',
+    mode,
+    servers,
+    version: version(),
+    trifecta: config.session.trifecta,
+  });
+  return audit;
+}
+
 async function runGatewayCommand(configPath: string): Promise<number> {
   let config;
   let servers;
   let store;
+  let audit;
   try {
     config = await loadConfig(configPath);
     servers = allServers(config);
     store = await PinStore.load(pinsFileFor(configPath, config.pins));
+    audit = openAudit(
+      configPath,
+      config,
+      'gateway',
+      servers.map(({ name }) => name),
+    );
   } catch (error) {
     if (!(error instanceof ConfigError || error instanceof PinError)) throw error;
     log(error.message);
     return 2;
   }
-  await runGateway({
-    servers: servers.map(({ name, server, command: [executable = '', ...args] }) => ({
-      name,
-      policy: compilePolicy(server),
-      connect: () => serverTransport(executable, args),
-    })),
-    guard: new Guard(config.session.trifecta, log),
-    pins: new PinGate(store, log),
-    log,
-    version: version(),
-    upstream: clientTransport(),
-  });
+  try {
+    await runGateway({
+      servers: servers.map(({ name, server, command: [executable = '', ...args] }) => ({
+        name,
+        policy: compilePolicy(server),
+        connect: () => serverTransport(executable, args),
+      })),
+      guard: new Guard(config.session.trifecta, log, audit),
+      pins: new PinGate(store, log, audit),
+      audit,
+      log,
+      version: version(),
+      upstream: clientTransport(),
+    });
+  } finally {
+    audit.close();
+  }
   return 0;
 }
 
 async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Promise<number> {
   let command = cli.command;
   let interceptor: InterceptorFactory | undefined;
+  let audit = noAudit;
   if (cli.policy) {
     try {
       const config = await loadConfig(cli.policy.configPath);
       const selected = selectServer(config, cli.policy.serverName, cli.command);
       command = selected.command;
-      const store = await PinStore.load(pinsFileFor(cli.policy.configPath, config.pins));
+      const { configPath, serverName } = cli.policy;
+      const store = await PinStore.load(pinsFileFor(configPath, config.pins));
+      audit = openAudit(configPath, config, 'proxy', [serverName]);
       interceptor = enforcer({
-        server: cli.policy.serverName,
+        server: serverName,
         policy: compilePolicy(selected.server),
-        guard: new Guard(config.session.trifecta, log),
-        pins: new PinGate(store, log),
+        guard: new Guard(config.session.trifecta, log, audit),
+        pins: new PinGate(store, log, audit),
+        audit,
         log,
       });
     } catch (error) {
@@ -109,6 +156,8 @@ async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Pro
     if (!(error instanceof ServerStartError)) throw error;
     log(`could not start ${executable}: ${error.message}`);
     return 1;
+  } finally {
+    audit.close();
   }
   return 0;
 }

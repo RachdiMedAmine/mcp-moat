@@ -65,6 +65,19 @@ mcp-moat pin --config moat.yaml           # show them and pin what the servers l
 
 Commit the pin file with the config, and a changed tool shows up as a diff.
 
+### Audit log
+
+Each session writes a JSON Lines log beside the config (`moat.yaml` gets `moat.audit/`): every
+call forwarded, refused or asked about, with the rule and the reason, and pin events. Each
+entry carries the hash of the one before it, so editing or removing an entry is detected:
+
+```sh
+mcp-moat audit moat.audit/
+```
+
+Arguments are logged as a SHA-256 digest, so the log does not collect the secrets passed to
+tools. If the log cannot be written, mcp-moat refuses calls rather than run unrecorded.
+
 ### Benchmark
 
 ```sh
@@ -142,20 +155,22 @@ Session rules:
   `{ labels: [...] }` so that reads count towards the session.
 - `sampling` is `deny` by default: a server cannot have the client's model write text for it
   unless the server is given `sampling: allow`.
+- `audit` writes the log described above. `audit: { dir: logs, arguments: full }` changes
+  the folder and logs arguments in full; `audit: off` turns it off.
 - `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
   reports changes and lets them through; `off` skips pinning for the server. A top-level
   `pins:` key sets the pin file's path, relative to the config.
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions, 0009 for pinning.
+descriptions, 0009 for pinning, 0010 for the audit log.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, attack benchmark.
+block, ask and log modes, tool pinning, hash-chained audit log, attack benchmark.
 
-Still for v0.1: hash-chained audit log.
+Still for v0.1: npm publish.
 
 v0.2: Streamable HTTP, secret redaction, `mcp-moat logs`, benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.

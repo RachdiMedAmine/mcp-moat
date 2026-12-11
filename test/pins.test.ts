@@ -2,15 +2,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  canonical,
-  compare,
-  definitionOf,
-  PinError,
-  PinGate,
-  PinStore,
-  pinsFileFor,
-} from '../src/pins.js';
+import { noAudit } from '../src/audit.js';
+import { canonical } from '../src/canonical.js';
+import { compare, definitionOf, PinError, PinGate, PinStore, pinsFileFor } from '../src/pins.js';
 
 const forecast = (description: string) => ({
   name: 'forecast',
@@ -90,7 +84,7 @@ describe('PinStore', () => {
 describe('PinGate', () => {
   const gate = (store = PinStore.inMemory()) => {
     const lines: string[] = [];
-    return { gate: new PinGate(store, (line) => lines.push(line)), lines, store };
+    return { gate: new PinGate(store, (line) => lines.push(line), noAudit), lines, store };
   };
 
   it('pins a server on first use and lets its tools through', () => {

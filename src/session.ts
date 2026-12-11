@@ -1,3 +1,4 @@
+import type { Audit, AuditEvent } from './audit.js';
 import type { Label, TrifectaMode } from './config.js';
 
 /** One call that brings data in or sends it out: a tool call, a resource read, a prompt. */
@@ -5,6 +6,10 @@ export interface Operation {
   /** How the operation is named to the model and in logs, such as `post_comment`. */
   name: string;
   labels: ReadonlySet<Label>;
+  /** The server the operation goes to, for the audit log. */
+  server: string;
+  /** The call's arguments, for the audit log. */
+  args?: unknown;
 }
 
 export type SessionCheck =
@@ -54,7 +59,8 @@ export type Admission =
 
 /**
  * Applies the configured trifecta mode to a session. The caller forwards, refuses or asks the
- * user as told, and reports the user's answer back with `approved` or `declined`.
+ * user as told, and reports the user's answer back with `approved` or `declined`. Every
+ * decision goes to the audit log first; one that cannot be recorded is refused.
  */
 export class Guard {
   readonly session = new Session();
@@ -62,26 +68,34 @@ export class Guard {
   constructor(
     private readonly mode: TrifectaMode,
     private readonly log: (line: string) => void,
+    private readonly audit: Audit,
   ) {}
 
   admit(operation: Operation): Admission {
     const check = this.session.check(operation);
     if (!check.trifecta) {
-      this.session.record(operation);
-      return { kind: 'forward' };
+      return this.forward(operation, { decision: 'forwarded' });
     }
     const reason = trifectaReason(operation, check);
     switch (this.mode) {
       case 'block':
         this.log(`trifecta block: ${reason}`);
+        this.audit.record(call(operation, { decision: 'refused', by: 'session', reason }));
         return { kind: 'refuse', reason };
       case 'log':
         this.log(`trifecta log: ${reason}; allowed because the mode is "log"`);
-        this.session.record(operation);
-        return { kind: 'forward' };
+        return this.forward(operation, { decision: 'forwarded', by: 'session', reason });
       case 'ask':
+        this.audit.record(call(operation, { decision: 'asked', reason }));
         return { kind: 'ask', reason };
     }
+  }
+
+  private forward(operation: Operation, outcome: Outcome): Admission {
+    this.audit.record(call(operation, outcome));
+    if (this.audit.failure !== undefined) return { kind: 'refuse', reason: this.audit.failure };
+    this.session.record(operation);
+    return { kind: 'forward' };
   }
 
   /**
@@ -89,17 +103,48 @@ export class Guard {
    * descriptions. There is nothing to refuse: it has already arrived.
    */
   observe(operation: Operation): void {
+    this.audit.record({ event: 'observed', server: operation.server, operation: operation.name });
     this.session.record(operation);
   }
 
-  approved(operation: Operation, reason: string): void {
+  /** Returns a reason to refuse after all if the approval cannot be recorded. */
+  approved(operation: Operation, reason: string): string | undefined {
     this.log(`trifecta ask: approved by the user: ${reason}`);
+    this.audit.record(answer(operation, 'approved', reason));
+    if (this.audit.failure !== undefined) return this.audit.failure;
     this.session.record(operation);
+    return undefined;
   }
 
-  declined(reason: string, why: string): void {
+  declined(operation: Operation, reason: string, why: string): void {
     this.log(`trifecta ask: ${why}: ${reason}`);
+    this.audit.record(answer(operation, 'declined', `${why}: ${reason}`));
   }
+}
+
+type CallEvent = Extract<AuditEvent, { event: 'call' }>;
+type Outcome = Omit<CallEvent, 'event' | 'server' | 'operation' | 'args'>;
+
+/** The audit entry for a decision on an operation. */
+export function call(operation: Operation, outcome: Outcome): CallEvent {
+  const base = { event: 'call' as const, server: operation.server, operation: operation.name };
+  return operation.args === undefined
+    ? { ...base, ...outcome }
+    : { ...base, args: operation.args, ...outcome };
+}
+
+function answer(
+  operation: Operation,
+  decision: 'approved' | 'declined',
+  reason: string,
+): AuditEvent {
+  return {
+    event: 'answer',
+    server: operation.server,
+    operation: operation.name,
+    decision,
+    reason,
+  };
 }
 
 function trifectaReason(

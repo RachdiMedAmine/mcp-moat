@@ -70,6 +70,15 @@ servers:
     });
   });
 
+  it('writes audit logs with argument digests unless told otherwise', () => {
+    expect(parseConfig('servers: {}').audit).toEqual({ arguments: 'digest' });
+    expect(parseConfig('audit: off\nservers: {}').audit).toBe('off');
+    expect(parseConfig('audit: { dir: logs, arguments: full }\nservers: {}').audit).toEqual({
+      dir: 'logs',
+      arguments: 'full',
+    });
+  });
+
   it.each([
     ['an unknown top-level key', 'servers: {}\nsesion: {}'],
     ['an unknown server key', 'servers: { a: { tool: {} } }'],
@@ -79,6 +88,7 @@ servers:
     ['a missing servers key', 'other: 1'],
     ['an unknown session mode', 'session: { trifecta: warn }\nservers: {}'],
     ['an unknown descriptions setting', 'servers: { a: { descriptions: maybe } }'],
+    ['an unknown audit setting', 'audit: on\nservers: {}'],
     ['an underscore in a server name', 'servers: { my_server: {} }'],
     ['a server name with a dot', 'servers: { a.b: {} }'],
     ['content labels without a list', 'servers: { a: { resources: { labels: private } } }'],

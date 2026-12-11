@@ -1,6 +1,8 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
+import type { Audit } from './audit.js';
+import { canonical } from './canonical.js';
 import type { PinMode } from './config.js';
 
 /** What a pin fixes: everything the client is shown of a tool, apart from its name. */
@@ -31,15 +33,6 @@ export class PinError extends Error {}
 export function definitionOf(tool: { name: string }): ToolDefinition {
   return Object.fromEntries(
     Object.entries(tool).filter(([key]) => key !== 'name' && key !== '_meta'),
-  );
-}
-
-/** JSON with object keys sorted, so equal definitions compare equal whatever the key order. */
-export function canonical(value: unknown): string {
-  return JSON.stringify(value, (_, inner: unknown) =>
-    inner !== null && typeof inner === 'object' && !Array.isArray(inner)
-      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : inner,
   );
 }
 
@@ -169,6 +162,7 @@ export class PinGate {
   constructor(
     private readonly store: PinStore,
     private readonly log: (line: string) => void,
+    private readonly audit: Audit,
   ) {}
 
   filter<T extends { name: string }>(server: string, mode: PinMode, tools: T[]): T[] {
@@ -178,6 +172,7 @@ export class PinGate {
     if (pinned === undefined) {
       this.store.set(server, current);
       this.log(`pinned ${String(tools.length)} tool(s) of "${server}" on first use`);
+      this.audit.record({ event: 'pinned', server, tools: Object.keys(current) });
       this.persist();
       return tools;
     }
@@ -190,6 +185,14 @@ export class PinGate {
       this.reported.add(key);
       const outcome = mode === 'block' ? 'withheld' : 'allowed because the mode is "log"';
       this.log(`pin ${mode}: ${describeChange(server, change)}; ${outcome}`);
+      this.audit.record({
+        event: 'pin-change',
+        server,
+        tool: change.tool,
+        change: change.kind === 'new' ? 'new' : 'changed',
+        fields: change.fields,
+        decision: mode === 'block' ? 'withheld' : 'allowed',
+      });
     }
     if (mode === 'log') return tools;
     const withheld = new Map(changes.map((change) => [change.tool, change]));

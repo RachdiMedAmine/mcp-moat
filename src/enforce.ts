@@ -5,6 +5,7 @@ import {
   type JSONRPCRequest,
   type RequestId,
 } from '@modelcontextprotocol/sdk/types.js';
+import type { Audit } from './audit.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
@@ -15,7 +16,7 @@ import {
   canElicitForm,
   isRecord,
 } from './refusals.js';
-import { approvalQuestion, type Guard, type Operation } from './session.js';
+import { approvalQuestion, call, type Guard, type Operation } from './session.js';
 
 export interface EnforcerOptions {
   /** The server's name in the config, which its pins are kept under. */
@@ -23,6 +24,7 @@ export interface EnforcerOptions {
   policy: ServerPolicy;
   guard: Guard;
   pins: PinGate;
+  audit: Audit;
   log: (line: string) => void;
 }
 
@@ -51,16 +53,18 @@ class Enforcer {
   private readonly policy: ServerPolicy;
   private readonly guard: Guard;
   private readonly pins: PinGate;
+  private readonly audit: Audit;
   private readonly log: (line: string) => void;
 
   constructor(
-    { server, policy, guard, pins, log }: EnforcerOptions,
+    { server, policy, guard, pins, audit, log }: EnforcerOptions,
     private readonly io: ProxyIO,
   ) {
     this.server = server;
     this.policy = policy;
     this.guard = guard;
     this.pins = pins;
+    this.audit = audit;
     this.log = log;
   }
 
@@ -121,7 +125,11 @@ class Enforcer {
     if (this.pendingCapabilities.delete(message.id)) {
       if (this.policy.untrustedDescriptions) {
         // From here on the server's instructions and descriptions can reach the model.
-        this.guard.observe({ name: 'server descriptions', labels: new Set(['untrusted']) });
+        this.guard.observe({
+          name: 'server descriptions',
+          labels: new Set(['untrusted']),
+          server: this.server,
+        });
       }
       // Hide what the policy turned off, so a well-behaved client never asks for it.
       const capabilities = message.result.capabilities;
@@ -173,6 +181,14 @@ class Enforcer {
     if (kind === undefined) return { forward: request };
     const { exposed, labels } = this.policy.content(kind);
     if (!exposed) {
+      this.audit.record({
+        event: 'call',
+        server: this.server,
+        operation: request.method,
+        decision: 'refused',
+        by: 'policy',
+        reason: `${kind} are turned off`,
+      });
       return {
         reply: errorReply(
           request.id,
@@ -185,11 +201,18 @@ class Enforcer {
       errorReply(request.id, BLOCKED_ERROR_CODE, blockedText(reason));
     if (request.method === 'resources/read') {
       if (typeof params.uri !== 'string') return { reply: refuse('resources/read without a URI') };
-      return this.guarded(request, { name: `resource ${params.uri}`, labels }, refuse);
+      const operation = { name: `resource ${params.uri}`, labels, server: this.server };
+      return this.guarded(request, operation, refuse);
     }
     if (request.method === 'prompts/get') {
       if (typeof params.name !== 'string') return { reply: refuse('prompts/get without a name') };
-      return this.guarded(request, { name: `prompt ${params.name}`, labels }, refuse);
+      const operation = {
+        name: `prompt ${params.name}`,
+        labels,
+        server: this.server,
+        args: params.arguments,
+      };
+      return this.guarded(request, operation, refuse);
     }
     return { forward: request };
   }
@@ -205,20 +228,24 @@ class Enforcer {
         : !isRecord(args)
           ? { allowed: false as const, reason: `arguments of "${name}" are not an object` }
           : this.policy.checkCall(name, args);
+    const operation: Operation = {
+      name: String(name),
+      labels: this.policy.labelsOf(String(name)),
+      server: this.server,
+      args,
+    };
     const changed = typeof name === 'string' ? this.pins.refusal(this.server, name) : undefined;
-    if (decision.allowed && changed !== undefined) {
-      this.log(`blocked: ${changed}`);
-      return { reply: refuse(changed) };
+    const refusal = !decision.allowed
+      ? { by: 'policy' as const, reason: decision.reason }
+      : changed !== undefined
+        ? { by: 'pin' as const, reason: changed }
+        : undefined;
+    if (refusal !== undefined) {
+      this.log(`blocked: ${refusal.reason}`);
+      this.audit.record(call(operation, { decision: 'refused', ...refusal }));
+      return { reply: refuse(refusal.reason) };
     }
-    if (!decision.allowed) {
-      this.log(`blocked: ${decision.reason}`);
-      return { reply: refuse(decision.reason) };
-    }
-    return this.guarded(
-      request,
-      { name: String(name), labels: this.policy.labelsOf(String(name)) },
-      refuse,
-    );
+    return this.guarded(request, operation, refuse);
   }
 
   private guarded(
@@ -249,7 +276,7 @@ class Enforcer {
   ): Verdict | Promise<Verdict> {
     if (!this.clientCanAsk) {
       const why = 'the client cannot ask the user (no elicitation support)';
-      this.guard.declined(reason, why);
+      this.guard.declined(operation, reason, why);
       return { reply: refuse(`${reason}; ${why}`) };
     }
     // A random id: the server shares this id space towards the client, and must not be able
@@ -259,7 +286,7 @@ class Enforcer {
       this.held.set(request.id, () => {
         this.held.delete(request.id);
         this.questions.delete(questionId);
-        this.guard.declined(reason, 'the call was cancelled');
+        this.guard.declined(operation, reason, 'the call was cancelled');
         this.io.send('client', {
           jsonrpc: '2.0',
           method: 'notifications/cancelled',
@@ -274,15 +301,15 @@ class Enforcer {
       this.questions.set(questionId, (answer) => {
         this.held.delete(request.id);
         if ('result' in answer && answer.result.action === 'accept') {
-          this.guard.approved(operation, reason);
-          resolve({ forward: request });
+          const unrecorded = this.guard.approved(operation, reason);
+          resolve(unrecorded === undefined ? { forward: request } : { reply: refuse(unrecorded) });
           return;
         }
         const why =
           'error' in answer
             ? `the user could not be asked (${answer.error.message})`
             : 'declined by the user';
-        this.guard.declined(reason, why);
+        this.guard.declined(operation, reason, why);
         resolve({ reply: refuse(`${reason}; ${why}`) });
       });
       this.io.send('client', {

@@ -60,19 +60,19 @@ and return injected instructions.
 
 ## Threats and how mcp-moat responds
 
-| Threat                                                                                 | Response                                                                                                                  | Target |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Model calls a tool the user never meant to expose                                      | Per-server tool allow/deny lists; denied tools are hidden from `tools/list` and refused in `tools/call`                   | v0.1   |
-| Tool call with dangerous arguments (path traversal, wrong repository, attacker URL)    | Argument rules (globs, with path normalisation for path patterns)                                                         | v0.1   |
-| Lethal trifecta: untrusted content, then private data, then egress in the same session | Session labels; egress blocked, logged, or held for approval once both other labels are seen                              | v0.1   |
-| Trifecta spread over several servers                                                   | Gateway mode: one session across every server in the config                                                               | v0.1   |
-| Private or untrusted content arriving through resources or prompts instead of tools    | Denied by default; when allowed, reads carry labels and count towards the session                                         | v0.1   |
-| A server using sampling to make the model write text and send it back                  | Sampling denied by default: the capability is hidden from the server and its requests refused                             | v0.1   |
-| A server asking the user for input while posing as someone else                        | In gateway mode, server questions are prefixed with the server name                                                       | v0.1   |
-| Instructions hidden in the descriptions of a server nobody vetted                      | `descriptions: untrusted`: the server's descriptions count as untrusted content in the session                            | v0.1   |
-| Tool description changed after the user approved the server                            | Pinning: each tool's definition is pinned on first use; a changed or new tool is withheld until `mcp-moat pin` accepts it | v0.1   |
-| Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                                         | v0.2   |
-| No record of what an agent did                                                         | Audit log in which each entry includes the hash of the previous one, so edits and deletions are detectable                | v0.1   |
+| Threat                                                                                 | Response                                                                                                                        | Target |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Model calls a tool the user never meant to expose                                      | Per-server tool allow/deny lists; denied tools are hidden from `tools/list` and refused in `tools/call`                         | v0.1   |
+| Tool call with dangerous arguments (path traversal, wrong repository, attacker URL)    | Argument rules (globs, with path normalisation for path patterns)                                                               | v0.1   |
+| Lethal trifecta: untrusted content, then private data, then egress in the same session | Session labels; egress blocked, logged, or held for approval once both other labels are seen                                    | v0.1   |
+| Trifecta spread over several servers                                                   | Gateway mode: one session across every server in the config                                                                     | v0.1   |
+| Private or untrusted content arriving through resources or prompts instead of tools    | Denied by default; when allowed, reads carry labels and count towards the session                                               | v0.1   |
+| A server using sampling to make the model write text and send it back                  | Sampling denied by default: the capability is hidden from the server and its requests refused                                   | v0.1   |
+| A server asking the user for input while posing as someone else                        | In gateway mode, server questions are prefixed with the server name                                                             | v0.1   |
+| Instructions hidden in the descriptions of a server nobody vetted                      | `descriptions: untrusted`: the server's descriptions count as untrusted content in the session                                  | v0.1   |
+| Tool description changed after the user approved the server                            | Pinning: each tool's definition is pinned on first use; a changed or new tool is withheld until `mcp-moat pin` accepts it       | v0.1   |
+| Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                                               | v0.2   |
+| No record of what an agent did                                                         | Audit log of every decision; each entry includes the hash of the previous one, so edits and deletions are detectable (ADR 0010) | v0.1   |
 
 The benchmark (`mcp-moat bench`) turns each row into a scenario with a malicious fake server,
 so the table can be checked rather than believed.
@@ -95,6 +95,10 @@ so the table can be checked rather than believed.
   malice: a server is pinned as it is the first time mcp-moat sees it (ADR 0009). A server marked `descriptions: untrusted` has its text counted towards the session
   (ADR 0008); one marked `trusted`, the default, does not, so a description that is hostile
   from the start is only caught if a rule or a human reviewing it catches it.
+- **A truncated or replaced audit log.** The hash chain detects entries edited or removed
+  inside a log. It cannot show that a log was cut short, that a whole file was deleted, or
+  that someone rewrote a log and recomputed every hash. That needs the chain head stored
+  where the attacker cannot write (ADR 0010).
 - **Covert channels.** Data encoded in the choice, order or timing of otherwise allowed calls.
 - **Wrong labels.** The session rules are exactly as good as the labels in the config.
 - **What a path argument really points to.** Path rules judge the string the model sent,

@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Label, TrifectaMode } from '../src/config.js';
+import { noAudit } from '../src/audit.js';
 import { Guard, Session, type Operation } from '../src/session.js';
 
-const op = (name: string, ...labels: Label[]): Operation => ({ name, labels: new Set(labels) });
+const op = (name: string, ...labels: Label[]): Operation => ({
+  name,
+  labels: new Set(labels),
+  server: 's',
+});
 
 const issue = op('read_issue', 'untrusted');
 const secret = op('read_secret', 'private');
@@ -57,7 +62,7 @@ describe('Session', () => {
 describe('Guard', () => {
   const guard = (mode: TrifectaMode) => {
     const lines: string[] = [];
-    const g = new Guard(mode, (line) => lines.push(line));
+    const g = new Guard(mode, (line) => lines.push(line), noAudit);
     g.admit(issue);
     g.admit(secret);
     return { g, lines };
@@ -90,9 +95,9 @@ describe('Guard', () => {
     expect(admission.kind).toBe('ask');
     expect(g.session.check(post)).toMatchObject({ untrustedFrom: ['read_issue'] });
     if (admission.kind !== 'ask') return;
-    g.approved(fetch, admission.reason);
+    expect(g.approved(fetch, admission.reason)).toBeUndefined();
     expect(g.session.check(post)).toMatchObject({ untrustedFrom: ['read_issue', 'fetch'] });
-    g.declined(admission.reason, 'declined by the user');
+    g.declined(fetch, admission.reason, 'declined by the user');
     expect(lines).toEqual([
       expect.stringMatching(/^trifecta ask: approved by the user: /),
       expect.stringMatching(/^trifecta ask: declined by the user: /),
@@ -101,7 +106,7 @@ describe('Guard', () => {
 
   it('records content that arrived without a call, without logging', () => {
     const lines: string[] = [];
-    const g = new Guard('block', (line) => lines.push(line));
+    const g = new Guard('block', (line) => lines.push(line), noAudit);
     g.observe(op('calc descriptions', 'untrusted'));
     g.admit(secret);
     expect(g.admit(post)).toMatchObject({ kind: 'refuse' });
@@ -111,7 +116,7 @@ describe('Guard', () => {
 
   it('forwards and records calls that complete no trifecta', () => {
     const lines: string[] = [];
-    const g = new Guard('block', (line) => lines.push(line));
+    const g = new Guard('block', (line) => lines.push(line), noAudit);
     expect(g.admit(post)).toEqual({ kind: 'forward' });
     expect(g.admit(issue)).toEqual({ kind: 'forward' });
     expect(lines).toEqual([]);

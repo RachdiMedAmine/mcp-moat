@@ -74,8 +74,20 @@ const SessionConfig = z.strictObject({
   trifecta: z.enum(TRIFECTA_MODES).default('block'),
 });
 
+// Arguments are written as a digest by default: in full, the audit log would collect every
+// secret the agent ever passed to a tool.
+const AuditConfig = z.union([
+  z.literal('off'),
+  z.strictObject({
+    /** The folder for the logs, relative to the config; by default `<config name>.audit`. */
+    dir: z.string().min(1).optional(),
+    arguments: z.enum(['digest', 'full']).default('digest'),
+  }),
+]);
+
 const Config = z.strictObject({
   session: SessionConfig.prefault({}),
+  audit: AuditConfig.default({ arguments: 'digest' }),
   /** The pin file, relative to the config; by default `<config name>.pins.json` beside it. */
   pins: z.string().min(1).optional(),
   servers: z.record(ServerName, ServerConfig),

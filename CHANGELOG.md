@@ -22,6 +22,9 @@ All notable changes are listed here. The format follows
 - Tool pinning: each server's tool definitions are pinned on first use in a file beside the
   config, and a changed or new tool is withheld until `mcp-moat pin` accepts it.
   `pinning: block | log | off` per server.
+- Audit log: one hash-chained JSON Lines file per session beside the config, recording every
+  decision with its rule and reason; arguments as digests by default. `mcp-moat audit`
+  checks the chains.
 - `mcp-moat bench`: five attacks on fake malicious servers (issue injection, cross-server
   exfiltration, tool poisoning, rug pull, path traversal), each run without and with the
   proxy, with an ordinary task that must keep working.

@@ -31,10 +31,11 @@ import {
   type ServerCapabilities,
   type ServerNotification,
 } from '@modelcontextprotocol/sdk/types.js';
+import type { Audit } from './audit.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import { BLOCKED_ERROR_CODE, blockedText, blockedToolResult, canElicitForm } from './refusals.js';
-import { approvalQuestion, type Guard, type Operation } from './session.js';
+import { approvalQuestion, call, type Guard, type Operation } from './session.js';
 
 export interface GatewayServer {
   name: string;
@@ -47,6 +48,7 @@ export interface GatewayOptions {
   servers: GatewayServer[];
   guard: Guard;
   pins: PinGate;
+  audit: Audit;
   log: (line: string) => void;
   version: string;
   /** Facing the MCP client. */
@@ -84,6 +86,7 @@ export async function runGateway({
   servers,
   guard,
   pins,
+  audit,
   log,
   version,
   upstream: upstreamTransport,
@@ -233,7 +236,7 @@ export async function runGateway({
     if (admission.kind === 'refuse') return reason;
     if (!canElicitForm(upstream.getClientCapabilities())) {
       const why = 'the client cannot ask the user (no elicitation support)';
-      guard.declined(reason, why);
+      guard.declined(operation, reason, why);
       return `${reason}; ${why}`;
     }
     try {
@@ -248,19 +251,16 @@ export async function runGateway({
         ElicitResultSchema,
         { signal: extra.signal, timeout: NO_TIMEOUT },
       );
-      if (answer.action === 'accept') {
-        guard.approved(operation, reason);
-        return undefined;
-      }
-      guard.declined(reason, 'declined by the user');
+      if (answer.action === 'accept') return guard.approved(operation, reason);
+      guard.declined(operation, reason, 'declined by the user');
       return `${reason}; declined by the user`;
     } catch (error) {
       if (extra.signal.aborted) {
-        guard.declined(reason, 'the call was cancelled');
+        guard.declined(operation, reason, 'the call was cancelled');
         throw error;
       }
       const why = `the user could not be asked (${messageOf(error)})`;
-      guard.declined(reason, why);
+      guard.declined(operation, reason, why);
       return `${reason}; ${why}`;
     }
   }
@@ -276,16 +276,20 @@ export async function runGateway({
     return { entry, name: qualified.slice(at + SEPARATOR.length) };
   }
 
-  /** Lists something from every live server that offers it, one failing server aside. */
   /** Counts the descriptions in a list the client is about to receive, where untrusted. */
   function described(found: { entry: Downstream }[]) {
     for (const entry of new Set(found.map(({ entry }) => entry))) {
       if (entry.policy.untrustedDescriptions) {
-        guard.observe({ name: `${entry.name} descriptions`, labels: new Set(['untrusted']) });
+        guard.observe({
+          name: `${entry.name} descriptions`,
+          labels: new Set(['untrusted']),
+          server: entry.name,
+        });
       }
     }
   }
 
+  /** Lists something from every live server that offers it, one failing server aside. */
   async function gather<P extends { nextCursor?: string | undefined }, T>(
     offers: (entry: Downstream) => boolean,
     list: (entry: Downstream, cursor: string | undefined) => Promise<P>,
@@ -352,17 +356,25 @@ export async function runGateway({
   upstream.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     await ready;
     const { entry, name } = route(request.params.name, 'tool');
-    const decision = entry.policy.checkCall(name, request.params.arguments ?? {});
-    if (!decision.allowed) {
-      log(`blocked: ${decision.reason}`);
-      return blockedToolResult(decision.reason);
+    const args = request.params.arguments ?? {};
+    const operation = {
+      name: request.params.name,
+      labels: entry.policy.labelsOf(name),
+      server: entry.name,
+      args,
+    };
+    const decision = entry.policy.checkCall(name, args);
+    const changed = decision.allowed ? pins.refusal(entry.name, name) : undefined;
+    const refused = !decision.allowed
+      ? { by: 'policy' as const, reason: decision.reason }
+      : changed !== undefined
+        ? { by: 'pin' as const, reason: changed }
+        : undefined;
+    if (refused !== undefined) {
+      log(`blocked: ${refused.reason}`);
+      audit.record(call(operation, { decision: 'refused', ...refused }));
+      return blockedToolResult(refused.reason);
     }
-    const changed = pins.refusal(entry.name, name);
-    if (changed !== undefined) {
-      log(`blocked: ${changed}`);
-      return blockedToolResult(changed);
-    }
-    const operation = { name: request.params.name, labels: entry.policy.labelsOf(name) };
     const refusal = await admit(operation, extra);
     if (refusal !== undefined) return blockedToolResult(refusal);
     return entry.client.request(
@@ -394,7 +406,13 @@ export async function runGateway({
       const { entry, name } = route(request.params.name, 'prompt');
       const { exposed, labels } = entry.policy.content('prompts');
       if (!exposed) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${name}`);
-      const refusal = await admit({ name: `prompt ${request.params.name}`, labels }, extra);
+      const operation = {
+        name: `prompt ${request.params.name}`,
+        labels,
+        server: entry.name,
+        args: request.params.arguments,
+      };
+      const refusal = await admit(operation, extra);
       if (refusal !== undefined) throw new McpError(BLOCKED_ERROR_CODE, blockedText(refusal));
       return entry.client.getPrompt(forwardedParams(request.params, { name }), relayRequest(extra));
     });
@@ -472,7 +490,8 @@ export async function runGateway({
       await ready;
       const entry = await ownerOf(request.params.uri);
       const { labels } = entry.policy.content('resources');
-      const refusal = await admit({ name: `resource ${request.params.uri}`, labels }, extra);
+      const operation = { name: `resource ${request.params.uri}`, labels, server: entry.name };
+      const refusal = await admit(operation, extra);
       if (refusal !== undefined) throw new McpError(BLOCKED_ERROR_CODE, blockedText(refusal));
       return entry.client.readResource(forwardedParams(request.params, {}), relayRequest(extra));
     });

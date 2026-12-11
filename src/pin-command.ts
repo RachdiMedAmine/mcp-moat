@@ -1,8 +1,8 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { allServers, ConfigError, loadConfig } from './config.js';
+import { canonical } from './canonical.js';
 import {
-  canonical,
   compare,
   definitionOf,
   PinError,

@@ -11,7 +11,8 @@ export type CliCommand =
     }
   | { kind: 'gateway'; configPath: string }
   | { kind: 'bench'; json: boolean }
-  | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean };
+  | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean }
+  | { kind: 'audit'; paths: string[] };
 
 export class UsageError extends Error {}
 
@@ -19,6 +20,7 @@ export const USAGE = `Usage: mcp-moat --config <file>
        mcp-moat --config <file> --server <name> [-- <server command> [args...]]
        mcp-moat -- <server command> [args...]
        mcp-moat pin --config <file> [--server <name>] [--check]
+       mcp-moat audit <log file or folder>...
        mcp-moat bench [--json]
 
 With --config alone, mcp-moat starts every server in the policy file and
@@ -35,6 +37,10 @@ the pinned definitions, and pins them as they are now. With --check it only
 shows the differences, and exits with 1 if there are any. Until a changed or
 new tool is pinned, mcp-moat withholds it from the client.
 
+audit checks the hash chain of audit logs (by default in <config name>.audit
+beside the config) and exits with 1 if any entry was edited, removed or
+reordered.
+
 bench runs the attack benchmark: fake malicious MCP servers, each attack run
 without and with mcp-moat. It exits with 1 if any result differs from what
 this version claims to stop.
@@ -50,6 +56,7 @@ Options:
 export function parseCliArgs(argv: string[]): CliCommand {
   if (argv[0] === 'bench') return parseBenchArgs(argv.slice(1));
   if (argv[0] === 'pin') return parsePinArgs(argv.slice(1));
+  if (argv[0] === 'audit') return parseAuditArgs(argv.slice(1));
 
   // Everything after the first "--" belongs to the server, even flags that look like ours.
   const separator = argv.indexOf('--');
@@ -137,4 +144,21 @@ function parsePinArgs(argv: string[]): CliCommand {
     serverName: values.server,
     check: values.check ?? false,
   };
+}
+
+function parseAuditArgs(argv: string[]): CliCommand {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      options: { help: { type: 'boolean', short: 'h' } },
+      strict: true,
+      allowPositionals: true,
+    });
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+  if (parsed.values.help) return { kind: 'help' };
+  if (parsed.positionals.length === 0) throw new UsageError('audit needs a log file or folder');
+  return { kind: 'audit', paths: parsed.positionals };
 }
