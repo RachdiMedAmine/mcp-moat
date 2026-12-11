@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError, type CliCommand } from './args.js';
+import { runBench } from './bench/index.js';
 import { allServers, ConfigError, loadConfig, selectServer } from './config.js';
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
@@ -36,6 +37,8 @@ async function main(argv: string[]): Promise<number> {
       return runProxyCommand(cli);
     case 'gateway':
       return runGatewayCommand(cli.configPath);
+    case 'bench':
+      return runBench({ json: cli.json });
   }
 }
 

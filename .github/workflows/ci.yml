@@ -29,3 +29,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The tests run the benchmark from source; this runs it as an npm user would.
+      - run: node dist/cli.js bench

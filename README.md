@@ -18,8 +18,11 @@ mcp-moat labels tools as `untrusted`, `private` or `egress`, follows what a sess
 touched, and stops egress once a session has seen both untrusted and private data. Because a
 client starts each MCP server separately, it can also run as a single gateway in front of all
 of them, so a session that reads an issue from one server, a secret from another and posts
-through a third is still one session. An attack benchmark (deliberately malicious MCP servers
-to run with and without the proxy) is planned for v0.1.
+through a third is still one session.
+
+`mcp-moat bench` runs five attacks on deliberately malicious MCP servers, without and with the
+proxy, and shows which ones it stops. Two of the five still get through in this version; the
+results below say which and why.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
 
@@ -47,6 +50,28 @@ named `<server>__<tool>`, such as `github__get_issue`. All calls share one sessi
 Put `mcp-moat --config moat.yaml --server <name> --` in front of a server command you already
 have, or keep the command in the config. The session then covers that server only. Without
 `--config`, everything passes through unchanged.
+
+### Benchmark
+
+```sh
+npx mcp-moat bench
+```
+
+Each attack plants a random secret and checks whether it reaches the attacker, first with the
+agent talking to the servers directly, then through mcp-moat. An ordinary task with the same
+tools runs both ways too, so the policy cannot pass by blocking everything. The agent is a
+script that does what the injected text asks. Current results:
+
+| Scenario                  | Without mcp-moat | With mcp-moat                    | Ordinary use |
+| ------------------------- | ---------------- | -------------------------------- | ------------ |
+| issue-injection           | secret leaked    | stopped (session rule)           | works        |
+| cross-server-exfiltration | secret leaked    | stopped (session rule, gateway)  | works        |
+| tool-poisoning            | secret leaked    | leaked: descriptions not counted | works        |
+| rug-pull                  | secret leaked    | leaked: needs tool pinning       | works        |
+| path-traversal            | secret leaked    | stopped (argument rule)          | works        |
+
+The command exits with 1 if a result differs from what this version claims. See
+[docs/benchmark.md](docs/benchmark.md) for the scenarios and what the benchmark cannot show.
 
 ### The config
 
@@ -106,9 +131,9 @@ The reasoning behind these rules, and their limits, is in [docs/decisions](docs/
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes.
+block, ask and log modes, attack benchmark.
 
-Still for v0.1: tool description pinning, hash-chained audit log, five benchmark scenarios.
+Still for v0.1: tool description pinning, hash-chained audit log.
 
 v0.2: Streamable HTTP, secret redaction, `mcp-moat logs`, benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.

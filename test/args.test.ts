@@ -34,6 +34,12 @@ describe('parseCliArgs', () => {
     });
   });
 
+  it('runs the benchmark, with JSON output on request', () => {
+    expect(parseCliArgs(['bench'])).toEqual({ kind: 'bench', json: false });
+    expect(parseCliArgs(['bench', '--json'])).toEqual({ kind: 'bench', json: true });
+    expect(() => parseCliArgs(['bench', '--config', 'moat.yaml'])).toThrow(UsageError);
+  });
+
   it('refuses --server without --config, and a gateway with a command', () => {
     expect(() => parseCliArgs(['--server', 'files', '--', 'srv'])).toThrow(UsageError);
     expect(() => parseCliArgs(['--config', 'moat.yaml', '--', 'srv'])).toThrow(/needs --server/);

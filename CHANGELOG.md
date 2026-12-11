@@ -17,3 +17,6 @@ All notable changes are listed here. The format follows
 - Gateway mode (`--config` without `--server`): one MCP server in front of every server in
   the config, with a single session across all of them.
 - Per-server `resources`, `prompts` and `sampling` rules, all denied by default.
+- `mcp-moat bench`: five attacks on fake malicious servers (issue injection, cross-server
+  exfiltration, tool poisoning, rug pull, path traversal), each run without and with the
+  proxy, with an ordinary task that must keep working.

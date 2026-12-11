@@ -9,13 +9,15 @@ export type CliCommand =
       command: string[];
       policy?: { configPath: string; serverName: string };
     }
-  | { kind: 'gateway'; configPath: string };
+  | { kind: 'gateway'; configPath: string }
+  | { kind: 'bench'; json: boolean };
 
 export class UsageError extends Error {}
 
 export const USAGE = `Usage: mcp-moat --config <file>
        mcp-moat --config <file> --server <name> [-- <server command> [args...]]
        mcp-moat -- <server command> [args...]
+       mcp-moat bench [--json]
 
 With --config alone, mcp-moat starts every server in the policy file and
 presents them to the client as one MCP server, tracking a single session
@@ -26,13 +28,20 @@ With --server, it runs one server and proxies its messages, enforcing that
 server's rules; the command comes from the file unless one is given after
 "--". Without --config, it proxies the command after "--" unchanged.
 
+bench runs the attack benchmark: fake malicious MCP servers, each attack run
+without and with mcp-moat. It exits with 1 if any result differs from what
+this version claims to stop.
+
 Options:
   -c, --config <file>  Policy file (YAML)
   -s, --server <name>  Proxy only this server from the policy file
+      --json           With bench: print the results as JSON
   -h, --help           Show this help
   -v, --version        Show the version`;
 
 export function parseCliArgs(argv: string[]): CliCommand {
+  if (argv[0] === 'bench') return parseBenchArgs(argv.slice(1));
+
   // Everything after the first "--" belongs to the server, even flags that look like ours.
   const separator = argv.indexOf('--');
   const own = separator === -1 ? argv : argv.slice(0, separator);
@@ -78,4 +87,18 @@ export function parseCliArgs(argv: string[]): CliCommand {
     throw new UsageError('missing server command after "--"');
   }
   return { kind: 'proxy', command };
+}
+
+function parseBenchArgs(argv: string[]): CliCommand {
+  try {
+    const { values } = parseArgs({
+      args: argv,
+      options: { json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+      strict: true,
+      allowPositionals: false,
+    });
+    return values.help ? { kind: 'help' } : { kind: 'bench', json: values.json ?? false };
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
 }
