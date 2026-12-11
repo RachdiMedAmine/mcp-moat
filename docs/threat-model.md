@@ -49,8 +49,8 @@ when the client uses several servers (ADR 0005).
 
 **A1, the content attacker.** Can write text that one of the user's tools will later return: a
 GitHub issue, a web page, an email, a support ticket, a row in a database. This is the main
-attacker. The GitHub MCP and Supabase MCP incidents both started this way: a public issue or
-ticket told the agent to read private data and write it somewhere the attacker could see.
+attacker. The published GitHub MCP and Supabase MCP attacks both started this way: a public
+issue or ticket told the agent to read private data and write it somewhere the attacker could see.
 
 **A2, the malicious or compromised server.** Controls a server's tool descriptions and output.
 It can poison descriptions, change them after the user has approved the server ("rug pull"),

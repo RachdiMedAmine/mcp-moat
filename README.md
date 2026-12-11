@@ -8,11 +8,11 @@ describes what works today.
 
 ## Why another MCP gateway
 
-Most MCP gateways check one tool call at a time. The attacks that have actually hurt people
-(the GitHub MCP private-repo leak, the Supabase MCP token leak) are not visible in any single
-call. They need three things in the same session: a tool that reads untrusted content, a tool
-that reads private data, and a tool that can send data out. Simon Willison calls this the
-lethal trifecta.
+Most MCP gateways check one tool call at a time. The best-known attacks on MCP
+(the GitHub MCP private-repo leak and the Supabase MCP token leak, both demonstrated by
+security researchers in 2025) are not visible in any single call. They need three things in
+the same session: a tool that reads untrusted content, a tool that reads private data, and a
+tool that can send data out. Simon Willison calls this the lethal trifecta.
 
 mcp-moat labels tools as `untrusted`, `private` or `egress`, follows what a session has
 touched, and stops egress once a session has seen both untrusted and private data. Because a

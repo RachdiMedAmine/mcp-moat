@@ -8,8 +8,8 @@ Status: accepted
 
 A prompt injection needs three things to steal data: content the attacker controls
 (`untrusted`), data worth stealing (`private`), and a way out (`egress`). Each tool can be
-harmless alone. The GitHub MCP and Supabase MCP incidents both chained the three inside one
-session. Per-call rules cannot see this; it takes state that lasts across calls.
+harmless alone. The published GitHub MCP and Supabase MCP attacks both chained the three
+inside one session. Per-call rules cannot see this; it takes state that lasts across calls.
 
 This record settles how that state behaves. The plan that led to it listed the options; this
 is what was chosen and why.
