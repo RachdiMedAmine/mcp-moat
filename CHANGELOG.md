@@ -5,3 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- `mcp-moat -- <command>` runs an MCP server over stdio and relays its messages unchanged.

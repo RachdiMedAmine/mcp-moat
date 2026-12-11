@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError } from './args.js';
+import { runStdioProxy, ServerStartError } from './stdio.js';
 
-function main(argv: string[]): number {
+const log = (line: string) => {
+  process.stderr.write(`mcp-moat: ${line}\n`);
+};
+
+async function main(argv: string[]): Promise<number> {
   let cli;
   try {
     cli = parseCliArgs(argv);
@@ -24,9 +29,15 @@ function main(argv: string[]): number {
       return 0;
     }
     case 'proxy':
-      process.stderr.write('mcp-moat: the proxy is not implemented yet\n');
-      return 1;
+      try {
+        await runStdioProxy({ command: cli.command, args: cli.args, log });
+      } catch (error) {
+        if (!(error instanceof ServerStartError)) throw error;
+        log(`could not start ${cli.command}: ${error.message}`);
+        return 1;
+      }
+      return 0;
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));
