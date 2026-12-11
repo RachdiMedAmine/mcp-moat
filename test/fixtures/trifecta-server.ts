@@ -34,6 +34,9 @@ if (plays('issues')) {
             params: { progressToken: token, progress: i, total: 3 },
           });
         }
+        // The SDK client handles progress a microtask late, so progress that arrives in the
+        // same read as the result is dropped. Spacing keeps this fixture about relaying.
+        await new Promise((resolve) => setTimeout(resolve, 20));
       }
       return text('counted');
     },

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError, type CliCommand } from './args.js';
-import { ConfigError, loadConfig, selectServer } from './config.js';
+import { allServers, ConfigError, loadConfig, selectServer } from './config.js';
 import { enforcer } from './enforce.js';
+import { runGateway } from './gateway.js';
 import { compilePolicy } from './policy.js';
 import type { InterceptorFactory } from './proxy.js';
 import { Guard } from './session.js';
-import { runStdioProxy, ServerStartError } from './stdio.js';
+import { clientTransport, runStdioProxy, serverTransport, ServerStartError } from './stdio.js';
 
 const log = (line: string) => {
   process.stderr.write(`mcp-moat: ${line}\n`);
@@ -28,14 +29,43 @@ async function main(argv: string[]): Promise<number> {
     case 'help':
       process.stdout.write(`${USAGE}\n`);
       return 0;
-    case 'version': {
-      const pkg = createRequire(import.meta.url)('../package.json') as { version: string };
-      process.stdout.write(`${pkg.version}\n`);
+    case 'version':
+      process.stdout.write(`${version()}\n`);
       return 0;
-    }
     case 'proxy':
       return runProxyCommand(cli);
+    case 'gateway':
+      return runGatewayCommand(cli.configPath);
   }
+}
+
+function version(): string {
+  return (createRequire(import.meta.url)('../package.json') as { version: string }).version;
+}
+
+async function runGatewayCommand(configPath: string): Promise<number> {
+  let config;
+  let servers;
+  try {
+    config = await loadConfig(configPath);
+    servers = allServers(config);
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    log(error.message);
+    return 2;
+  }
+  await runGateway({
+    servers: servers.map(({ name, server, command: [executable = '', ...args] }) => ({
+      name,
+      policy: compilePolicy(server),
+      connect: () => serverTransport(executable, args),
+    })),
+    guard: new Guard(config.session.trifecta, log),
+    log,
+    version: version(),
+    upstream: clientTransport(),
+  });
+  return 0;
 }
 
 async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Promise<number> {

@@ -2,7 +2,7 @@
 
 Date: 2026-12-11
 
-Status: accepted
+Status: accepted; amended by ADR 0004 (verdicts that wait) and ADR 0005 (gateway mode)
 
 ## Context
 
@@ -49,11 +49,16 @@ Work at level 2, using the SDK's `StdioServerTransport` (towards the client) and
 - The SDK's stdio transport does not expose the child's exit code. mcp-moat exits 1 when the
   server cannot be started (spawn errors) and 0 otherwise, rather than mirroring the server's
   exit code. MCP clients treat both as "server disconnected".
-- The relay is synchronous per message, so message order is preserved in each direction. A
-  policy step that has to wait (asking the user for approval) will need an explicit decision
-  about ordering.
+- Verdicts are immediate for almost every message, so message order is preserved in each
+  direction. Since ADR 0004, a verdict can also be a promise: `ask` mode holds an egress call
+  while the user decides. Other messages pass it meanwhile. That reorders only independent
+  requests, which JSON-RPC allows; a cancellation of the held call is handled by the proxy,
+  since the server never saw the call.
 - `@modelcontextprotocol/sdk` 1.x supports protocol versions up to 2025-11-25. The newer
   2026-07-28 protocol is implemented in the split v2 packages (`@modelcontextprotocol/core`,
   `server`, `client`). The JSON-RPC envelope is unchanged, so relaying works across versions,
   but features that depend on protocol semantics (elicitation in particular, which 2026-07-28
-  moves into "input required" tool results) need to be designed against both.
+  moves into "input required" tool results) need to be designed against both. ADR 0006
+  records the decision to stay on 1.x for now.
+- Gateway mode (ADR 0005) deliberately works at level 3, because one session across several
+  servers needs one endpoint in front of all of them. The single-server relay stays at level 2.

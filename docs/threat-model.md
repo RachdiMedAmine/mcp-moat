@@ -5,13 +5,27 @@ kept next to the code and updated in the same commit as any change that moves a 
 
 ## Where the proxy sits
 
+Single-server mode:
+
 ```
 MCP client (host + model)  <-- stdio -->  mcp-moat  <-- stdio -->  MCP server
 ```
 
-The client starts mcp-moat instead of the server, and mcp-moat starts the server as its own
-child process. Every JSON-RPC message between the two passes through the proxy, which can
-forward it, change it, answer it itself, or drop it. The proxy sees messages and nothing else.
+Gateway mode:
+
+```
+                                                    <-- stdio -->  MCP server A
+MCP client (host + model)  <-- stdio -->  mcp-moat  <-- stdio -->  MCP server B
+                                                    <-- stdio -->  MCP server C
+```
+
+The client starts mcp-moat instead of the server, and mcp-moat starts the server (or, in
+gateway mode, every server in the config) as its own child process. Every message between the
+client and a server passes through mcp-moat, which can forward it, change it, answer it
+itself, or drop it. It sees messages and nothing else.
+
+In single-server mode, a session covers one server. Only gateway mode sees a whole session
+when the client uses several servers (ADR 0005).
 
 ## What we protect
 
@@ -51,6 +65,10 @@ and return injected instructions.
 | Model calls a tool the user never meant to expose                                      | Per-server tool allow/deny lists; denied tools are hidden from `tools/list` and refused in `tools/call`    | v0.1   |
 | Tool call with dangerous arguments (path traversal, wrong repository, attacker URL)    | Argument rules (globs, with path normalisation for path patterns)                                          | v0.1   |
 | Lethal trifecta: untrusted content, then private data, then egress in the same session | Session labels; egress blocked, logged, or held for approval once both other labels are seen               | v0.1   |
+| Trifecta spread over several servers                                                   | Gateway mode: one session across every server in the config                                                | v0.1   |
+| Private or untrusted content arriving through resources or prompts instead of tools    | Denied by default; when allowed, reads carry labels and count towards the session                          | v0.1   |
+| A server using sampling to make the model write text and send it back                  | Sampling denied by default: the capability is hidden from the server and its requests refused              | v0.1   |
+| A server asking the user for input while posing as someone else                        | In gateway mode, server questions are prefixed with the server name                                        | v0.1   |
 | Tool description changed after the user approved the server                            | Pinning: fingerprint each tool's description and schema, alert or block on change                          | v0.1   |
 | Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                          | v0.2   |
 | No record of what an agent did                                                         | Audit log in which each entry includes the hash of the previous one, so edits and deletions are detectable | v0.1   |
@@ -66,7 +84,9 @@ so the table can be checked rather than believed.
   only servers you would run as a normal program.
 - **Servers not behind the proxy.** If the client also talks to a server directly, egress
   through that server is invisible. Every server that can send data out must go through
-  mcp-moat for session rules to hold.
+  mcp-moat, in the same gateway, for session rules to hold.
+- **A client that answers approval questions by itself.** `ask` mode trusts the client to put
+  the question to a person. One that auto-accepts turns `ask` into `log`.
 - **Egress by the client itself.** Some clients render Markdown images or follow links in the
   model's reply. A URL with data in its query string leaks without any tool call. That has to
   be fixed in the client.
@@ -81,6 +101,9 @@ so the table can be checked rather than believed.
 
 ## Failure behaviour
 
-The proxy fails closed for the server it fronts: if mcp-moat exits, the client loses that
-server. A message that is not valid JSON-RPC is dropped and reported on stderr rather than
-passed through, since the proxy cannot apply a policy to something it cannot read.
+mcp-moat fails closed. If it exits, the client loses the servers behind it. A message that is
+not valid JSON-RPC is dropped and reported on stderr rather than passed through, since no
+policy can apply to something unreadable. If the policy code itself fails on a message, the
+message is not forwarded and a request gets an error. In `ask` mode, anything other than an
+explicit accept (decline, cancel, an error, a client without elicitation) refuses the call.
+In gateway mode, a server that fails to start is left out rather than taking the others down.

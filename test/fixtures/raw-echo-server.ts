@@ -46,6 +46,41 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'echo/notify':
       send({ jsonrpc: '2.0', method: 'notifications/message', params: { level: 'info', data: 1 } });
       break;
+    // Shapes from the 2026-07-28 revision, which the SDK this project uses does not know.
+    case 'server/discover':
+      send({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          supportedVersions: ['2026-07-28'],
+          capabilities: { tools: {}, resources: {}, prompts: {} },
+        },
+      });
+      break;
+    case 'tools/call':
+      // A multi-round-trip tool: it first asks for input, then completes on the retry.
+      send({
+        jsonrpc: '2.0',
+        id,
+        result:
+          params.inputResponses === undefined
+            ? {
+                resultType: 'input_required',
+                inputRequests: {
+                  confirm: {
+                    method: 'elicitation/create',
+                    params: {
+                      mode: 'form',
+                      message: 'Deploy?',
+                      requestedSchema: { type: 'object', properties: {} },
+                    },
+                  },
+                },
+                requestState: 'state-1',
+              }
+            : { resultType: 'complete', content: [{ type: 'text', text: 'deployed' }] },
+      });
+      break;
     case 'echo/exit':
       process.exit(Number(params.code ?? 0));
   }

@@ -27,9 +27,16 @@ describe('parseCliArgs', () => {
     });
   });
 
-  it('requires --config and --server together', () => {
-    expect(() => parseCliArgs(['--config', 'moat.yaml', '--', 'srv'])).toThrow(UsageError);
+  it('runs a gateway with --config alone', () => {
+    expect(parseCliArgs(['--config', 'moat.yaml'])).toEqual({
+      kind: 'gateway',
+      configPath: 'moat.yaml',
+    });
+  });
+
+  it('refuses --server without --config, and a gateway with a command', () => {
     expect(() => parseCliArgs(['--server', 'files', '--', 'srv'])).toThrow(UsageError);
+    expect(() => parseCliArgs(['--config', 'moat.yaml', '--', 'srv'])).toThrow(/needs --server/);
   });
 
   it('recognises --help and --version', () => {

@@ -8,20 +8,27 @@ export type CliCommand =
       /** Server command from after "--"; empty when the config provides it. */
       command: string[];
       policy?: { configPath: string; serverName: string };
-    };
+    }
+  | { kind: 'gateway'; configPath: string };
 
 export class UsageError extends Error {}
 
-export const USAGE = `Usage: mcp-moat [options] -- <server command> [args...]
+export const USAGE = `Usage: mcp-moat --config <file>
        mcp-moat --config <file> --server <name> [-- <server command> [args...]]
+       mcp-moat -- <server command> [args...]
 
-Runs an MCP server over stdio and proxies its messages. With --config, the
-named server's tool rules from the YAML file are enforced, and its command is
-taken from the file unless one is given after "--".
+With --config alone, mcp-moat starts every server in the policy file and
+presents them to the client as one MCP server, tracking a single session
+across all of them (gateway mode). Tool and prompt names get the server name
+as a prefix: <server>__<tool>.
+
+With --server, it runs one server and proxies its messages, enforcing that
+server's rules; the command comes from the file unless one is given after
+"--". Without --config, it proxies the command after "--" unchanged.
 
 Options:
   -c, --config <file>  Policy file (YAML)
-  -s, --server <name>  Which server in the policy file this is
+  -s, --server <name>  Proxy only this server from the policy file
   -h, --help           Show this help
   -v, --version        Show the version`;
 
@@ -51,8 +58,14 @@ export function parseCliArgs(argv: string[]): CliCommand {
   if (values.help) return { kind: 'help' };
   if (values.version) return { kind: 'version' };
 
-  if ((values.config === undefined) !== (values.server === undefined)) {
-    throw new UsageError('--config and --server go together');
+  if (values.server !== undefined && values.config === undefined) {
+    throw new UsageError('--server needs --config');
+  }
+  if (values.config !== undefined && values.server === undefined) {
+    if (command.length > 0) {
+      throw new UsageError('a command after "--" needs --server, to say which server it runs');
+    }
+    return { kind: 'gateway', configPath: values.config };
   }
   if (values.config !== undefined && values.server !== undefined) {
     return {

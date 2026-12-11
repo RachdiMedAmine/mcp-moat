@@ -11,3 +11,9 @@ All notable changes are listed here. The format follows
 - `mcp-moat -- <command>` runs an MCP server over stdio and relays its messages unchanged.
 - `--config` and `--server` enforce per-server tool allow/deny lists and argument rules from a
   YAML file.
+- Session tracking: tools, resources and prompts carry `untrusted`, `private` and `egress`
+  labels, and once a session has seen untrusted and private data, egress is handled by
+  `session.trifecta`: `block`, `ask` (through MCP elicitation) or `log`.
+- Gateway mode (`--config` without `--server`): one MCP server in front of every server in
+  the config, with a single session across all of them.
+- Per-server `resources`, `prompts` and `sampling` rules, all denied by default.

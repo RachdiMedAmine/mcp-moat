@@ -2,7 +2,7 @@
 
 Date: 2026-12-11
 
-Status: proposed (the owner may change the defaults before v0.1)
+Status: accepted
 
 ## Context
 
@@ -43,6 +43,12 @@ in it.
 **A command in the config and one after `--` is an error.** Otherwise it would be unclear which
 binary a policy is attached to.
 
+**Server names are 1-32 letters, digits or `-`.** Gateway mode (ADR 0005) prefixes tool names
+with the server name and a double underscore, and splits them again on the way in.
+
+**Resources, prompts and sampling are denied unless a server allows them,** like unlisted
+tools. ADR 0004 explains why they matter to the session.
+
 ## Consequences and known limits
 
 - Path rules see the string the model sent, not the file system. A symlink inside an allowed
@@ -54,5 +60,5 @@ binary a policy is attached to.
   are interpreted as glob syntax. Escaping the literal part of a pattern would fix this.
 - Only top-level arguments can have rules. Nested values (an object with a `url` field inside)
   need a path syntax for rules, left for later.
-- The labels in the config (`untrusted`, `private`, `egress`) are validated but not yet used.
-  The session tracking will use them.
+- A refused call is refused before the session sees it, so it never counts towards the
+  trifecta (ADR 0004).

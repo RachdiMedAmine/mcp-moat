@@ -67,3 +67,12 @@ export class RawSession {
     return this.next();
   }
 }
+
+/** An SDK client transport to mcp-moat running as a gateway over a policy file. */
+export function gatewayTransport(configPath: string): StdioClientTransport {
+  return new StdioClientTransport({
+    command: process.execPath,
+    args: [...TSX, 'src/cli.ts', '--config', configPath],
+    stderr: 'pipe',
+  });
+}
