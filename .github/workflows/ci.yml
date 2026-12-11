@@ -15,7 +15,7 @@ jobs:
       matrix:
         # Windows is in the matrix because spawning stdio servers (npx.cmd, quoting) differs there.
         os: [ubuntu-latest, windows-latest]
-        node: [20, 22, 24]
+        node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
       # Actions are pinned to commit SHAs so a moved tag cannot change what runs here.

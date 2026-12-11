@@ -179,7 +179,7 @@ v0.3: optional injection-detection model, policy packs, Docker image.
 
 ## Development
 
-Requires Node 20 or later.
+Requires Node 22 or later. Node 20 reached end of life in April 2026.
 
 ```sh
 npm install

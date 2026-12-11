@@ -5,7 +5,7 @@ open an issue first so we can agree on the approach.
 
 ## Setup
 
-Node 20 or later.
+Node 22 or later.
 
 ```sh
 npm install
