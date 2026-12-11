@@ -3,6 +3,9 @@ import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
 export const LABELS = ['untrusted', 'private', 'egress'] as const;
+export type Label = (typeof LABELS)[number];
+
+const Labels = z.array(z.enum(LABELS));
 
 const ArgPatterns = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]);
 
@@ -10,9 +13,17 @@ const ToolRule = z.union([
   z.literal('allow'),
   z.literal('deny'),
   z.strictObject({
-    labels: z.array(z.enum(LABELS)).optional(),
+    labels: Labels.optional(),
     args: z.record(z.string(), ArgPatterns).optional(),
   }),
+]);
+
+// Resources and prompts are switched on or off for a whole server, with labels that count
+// towards the session like a tool's.
+const ContentRule = z.union([
+  z.literal('allow'),
+  z.literal('deny'),
+  z.strictObject({ labels: Labels }),
 ]);
 
 const Command = z.union([
@@ -24,17 +35,41 @@ const Command = z.union([
   z.array(z.string()).min(1),
 ]);
 
+// Gateway mode exposes tools as "<server>__<tool>". A server name without underscores keeps
+// that split unambiguous, and the result stays within the tool-name rules hosts enforce.
+const ServerName = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/,
+    'server names are 1-32 letters, digits or "-", starting with a letter or digit',
+  );
+
 const ServerConfig = z.strictObject({
   command: Command.optional(),
   unlisted: z.enum(['allow', 'deny']).default('deny'),
+  /** Labels that apply to everything the server offers, on top of per-tool labels. */
+  labels: Labels.default([]),
   tools: z.record(z.string(), ToolRule).default({}),
+  resources: ContentRule.default('deny'),
+  prompts: ContentRule.default('deny'),
+  sampling: z.enum(['allow', 'deny']).default('deny'),
+});
+
+export const TRIFECTA_MODES = ['block', 'ask', 'log'] as const;
+export type TrifectaMode = (typeof TRIFECTA_MODES)[number];
+
+const SessionConfig = z.strictObject({
+  /** What happens to an egress call once the session has seen untrusted and private data. */
+  trifecta: z.enum(TRIFECTA_MODES).default('block'),
 });
 
 const Config = z.strictObject({
-  servers: z.record(z.string(), ServerConfig),
+  session: SessionConfig.prefault({}),
+  servers: z.record(ServerName, ServerConfig),
 });
 
 export type ToolRule = z.infer<typeof ToolRule>;
+export type ContentRule = z.infer<typeof ContentRule>;
 export type ServerConfig = z.infer<typeof ServerConfig>;
 export type Config = z.infer<typeof Config>;
 
@@ -87,4 +122,20 @@ export function selectServer(
     throw new ConfigError(`server "${name}" has no command: add one to the config or after "--"`);
   }
   return { server, command };
+}
+
+/** Every server with its command, for gateway mode, where the config must name them all. */
+export function allServers(
+  config: Config,
+): { name: string; server: ServerConfig; command: string[] }[] {
+  const entries = Object.entries(config.servers);
+  if (entries.length === 0) throw new ConfigError('the config lists no servers');
+  return entries.map(([name, server]) => {
+    if (!server.command) {
+      throw new ConfigError(
+        `server "${name}" has no command: gateway mode needs one for each server`,
+      );
+    }
+    return { name, server, command: server.command };
+  });
 }

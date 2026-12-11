@@ -1,14 +1,21 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import picomatch from 'picomatch';
-import type { ServerConfig } from './config.js';
+import type { ContentRule, Label, ServerConfig } from './config.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
+
+export type ContentKind = 'resources' | 'prompts';
 
 export interface ServerPolicy {
   /** Whether the tool may appear in tools/list. */
   exposesTool(name: string): boolean;
   checkCall(name: string, args: Record<string, unknown>): CallDecision;
+  /** The tool's own labels plus the server's. */
+  labelsOf(tool: string): ReadonlySet<Label>;
+  /** Whether resources or prompts are offered at all, and the labels a read counts as. */
+  content(kind: ContentKind): { exposed: boolean; labels: ReadonlySet<Label> };
+  allowsSampling: boolean;
 }
 
 type Matcher = (value: string) => boolean;
@@ -32,8 +39,21 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
     return rule !== 'deny';
   };
 
+  const toolLabels = (tool: string): Label[] => {
+    const rule = Object.hasOwn(server.tools, tool) ? server.tools[tool] : undefined;
+    return typeof rule === 'object' ? (rule.labels ?? []) : [];
+  };
+  const contentOf = (rule: ContentRule) => ({
+    exposed: rule !== 'deny',
+    labels: new Set([...server.labels, ...(typeof rule === 'object' ? rule.labels : [])]),
+  });
+  const content = { resources: contentOf(server.resources), prompts: contentOf(server.prompts) };
+
   return {
     exposesTool,
+    labelsOf: (tool) => new Set([...server.labels, ...toolLabels(tool)]),
+    content: (kind) => content[kind],
+    allowsSampling: server.sampling === 'allow',
     checkCall(name, args) {
       if (!exposesTool(name)) {
         return { allowed: false, reason: `tool "${name}" is not allowed by policy` };

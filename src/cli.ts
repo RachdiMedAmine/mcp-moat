@@ -2,9 +2,10 @@
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError, type CliCommand } from './args.js';
 import { ConfigError, loadConfig, selectServer } from './config.js';
-import { policyInterceptor } from './enforce.js';
+import { enforcer } from './enforce.js';
 import { compilePolicy } from './policy.js';
-import type { Interceptor } from './proxy.js';
+import type { InterceptorFactory } from './proxy.js';
+import { Guard } from './session.js';
 import { runStdioProxy, ServerStartError } from './stdio.js';
 
 const log = (line: string) => {
@@ -39,13 +40,17 @@ async function main(argv: string[]): Promise<number> {
 
 async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Promise<number> {
   let command = cli.command;
-  let interceptor: Interceptor | undefined;
+  let interceptor: InterceptorFactory | undefined;
   if (cli.policy) {
     try {
       const config = await loadConfig(cli.policy.configPath);
       const selected = selectServer(config, cli.policy.serverName, cli.command);
       command = selected.command;
-      interceptor = policyInterceptor(compilePolicy(selected.server), log);
+      interceptor = enforcer({
+        policy: compilePolicy(selected.server),
+        guard: new Guard(config.session.trifecta, log),
+        log,
+      });
     } catch (error) {
       if (!(error instanceof ConfigError)) throw error;
       log(error.message);

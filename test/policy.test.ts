@@ -109,3 +109,34 @@ servers:
     ).toBe(true);
   });
 });
+
+describe('labels and content rules', () => {
+  const policy = policyFor(`
+servers:
+  s:
+    labels: [untrusted]
+    tools:
+      read: { labels: [private] }
+      plain: allow
+    resources: { labels: [private] }
+    prompts: allow
+`);
+
+  it('adds the server labels to each tool', () => {
+    expect([...policy.labelsOf('read')].sort()).toEqual(['private', 'untrusted']);
+    expect([...policy.labelsOf('plain')]).toEqual(['untrusted']);
+  });
+
+  it('gives resources and prompts the server labels plus their own', () => {
+    expect(policy.content('resources').exposed).toBe(true);
+    expect([...policy.content('resources').labels].sort()).toEqual(['private', 'untrusted']);
+    expect([...policy.content('prompts').labels]).toEqual(['untrusted']);
+  });
+
+  it('turns off resources, prompts and sampling unless allowed', () => {
+    const bare = policyFor('servers: { s: {} }');
+    expect(bare.content('resources').exposed).toBe(false);
+    expect(bare.content('prompts').exposed).toBe(false);
+    expect(bare.allowsSampling).toBe(false);
+  });
+});

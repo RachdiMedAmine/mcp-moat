@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, parseConfig, selectServer } from '../src/config.js';
+import { allServers, ConfigError, parseConfig, selectServer } from '../src/config.js';
 
 const example = `
 servers:
@@ -34,10 +34,35 @@ describe('parseConfig', () => {
     expect(config.servers.files?.tools.write_file).toBe('deny');
   });
 
-  it('defaults to no command and no tools', () => {
-    expect(parseConfig('servers: { bare: {} }').servers.bare).toEqual({
+  it('defaults to denying everything the config does not mention', () => {
+    const config = parseConfig('servers: { bare: {} }');
+    expect(config.servers.bare).toEqual({
       unlisted: 'deny',
+      labels: [],
       tools: {},
+      resources: 'deny',
+      prompts: 'deny',
+      sampling: 'deny',
+    });
+    expect(config.session).toEqual({ trifecta: 'block' });
+  });
+
+  it('reads the session mode, server labels and content rules', () => {
+    const config = parseConfig(`
+session: { trifecta: ask }
+servers:
+  web:
+    labels: [untrusted, egress]
+    resources: { labels: [untrusted] }
+    prompts: allow
+    sampling: allow
+`);
+    expect(config.session.trifecta).toBe('ask');
+    expect(config.servers.web).toMatchObject({
+      labels: ['untrusted', 'egress'],
+      resources: { labels: ['untrusted'] },
+      prompts: 'allow',
+      sampling: 'allow',
     });
   });
 
@@ -48,6 +73,10 @@ describe('parseConfig', () => {
     ['a misspelt rule', 'servers: { a: { tools: { t: denied } } }'],
     ['an empty pattern list', 'servers: { a: { tools: { t: { args: { p: [] } } } } }'],
     ['a missing servers key', 'other: 1'],
+    ['an unknown session mode', 'session: { trifecta: warn }\nservers: {}'],
+    ['an underscore in a server name', 'servers: { my_server: {} }'],
+    ['a server name with a dot', 'servers: { a.b: {} }'],
+    ['content labels without a list', 'servers: { a: { resources: { labels: private } } }'],
   ])('rejects %s', (_, source) => {
     expect(() => parseConfig(source)).toThrow(ConfigError);
   });
@@ -83,5 +112,20 @@ servers:
   it('refuses an unknown server name, including prototype keys', () => {
     expect(() => selectServer(config, 'nope', [])).toThrow(/withCommand, withoutCommand/);
     expect(() => selectServer(config, 'constructor', ['x'])).toThrow(ConfigError);
+  });
+});
+
+describe('allServers', () => {
+  it('returns every server with its command', () => {
+    const config = parseConfig('servers: { a: { command: srv-a }, b: { command: [srv-b, x] } }');
+    expect(allServers(config).map(({ name, command }) => [name, command])).toEqual([
+      ['a', ['srv-a']],
+      ['b', ['srv-b', 'x']],
+    ]);
+  });
+
+  it('refuses a server without a command, and an empty list', () => {
+    expect(() => allServers(parseConfig('servers: { a: {} }'))).toThrow(/"a" has no command/);
+    expect(() => allServers(parseConfig('servers: {}'))).toThrow(/no servers/);
   });
 });

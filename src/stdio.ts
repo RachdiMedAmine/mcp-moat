@@ -1,11 +1,11 @@
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { runProxy, type Interceptor } from './proxy.js';
+import { runProxy, type InterceptorFactory } from './proxy.js';
 
 export interface StdioProxyOptions {
   command: string;
   args: string[];
-  interceptor?: Interceptor | undefined;
+  interceptor?: InterceptorFactory | undefined;
   log: (line: string) => void;
 }
 
