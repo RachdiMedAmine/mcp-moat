@@ -69,6 +69,7 @@ and return injected instructions.
 | Private or untrusted content arriving through resources or prompts instead of tools    | Denied by default; when allowed, reads carry labels and count towards the session                          | v0.1   |
 | A server using sampling to make the model write text and send it back                  | Sampling denied by default: the capability is hidden from the server and its requests refused              | v0.1   |
 | A server asking the user for input while posing as someone else                        | In gateway mode, server questions are prefixed with the server name                                        | v0.1   |
+| Instructions hidden in the descriptions of a server nobody vetted                      | `descriptions: untrusted`: the server's descriptions count as untrusted content in the session             | v0.1   |
 | Tool description changed after the user approved the server                            | Pinning: fingerprint each tool's description and schema, alert or block on change                          | v0.1   |
 | Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                          | v0.2   |
 | No record of what an agent did                                                         | Audit log in which each entry includes the hash of the previous one, so edits and deletions are detectable | v0.1   |
@@ -90,9 +91,10 @@ so the table can be checked rather than believed.
 - **Egress by the client itself.** Some clients render Markdown images or follow links in the
   model's reply. A URL with data in its query string leaks without any tool call. That has to
   be fixed in the client.
-- **A first-seen poisoned description.** Pinning detects change, not malice. A description
-  that is hostile from the first time it is seen is only caught if a rule or a human
-  reviewing it catches it.
+- **A first-seen poisoned description on a trusted server.** Pinning detects change, not
+  malice. A server marked `descriptions: untrusted` has its text counted towards the session
+  (ADR 0008); one marked `trusted`, the default, does not, so a description that is hostile
+  from the start is only caught if a rule or a human reviewing it catches it.
 - **Covert channels.** Data encoded in the choice, order or timing of otherwise allowed calls.
 - **Wrong labels.** The session rules are exactly as good as the labels in the config.
 - **What a path argument really points to.** Path rules judge the string the model sent,

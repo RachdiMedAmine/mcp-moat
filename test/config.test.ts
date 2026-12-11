@@ -39,6 +39,7 @@ describe('parseConfig', () => {
     expect(config.servers.bare).toEqual({
       unlisted: 'deny',
       labels: [],
+      descriptions: 'trusted',
       tools: {},
       resources: 'deny',
       prompts: 'deny',
@@ -53,6 +54,7 @@ session: { trifecta: ask }
 servers:
   web:
     labels: [untrusted, egress]
+    descriptions: untrusted
     resources: { labels: [untrusted] }
     prompts: allow
     sampling: allow
@@ -60,6 +62,7 @@ servers:
     expect(config.session.trifecta).toBe('ask');
     expect(config.servers.web).toMatchObject({
       labels: ['untrusted', 'egress'],
+      descriptions: 'untrusted',
       resources: { labels: ['untrusted'] },
       prompts: 'allow',
       sampling: 'allow',
@@ -74,6 +77,7 @@ servers:
     ['an empty pattern list', 'servers: { a: { tools: { t: { args: { p: [] } } } } }'],
     ['a missing servers key', 'other: 1'],
     ['an unknown session mode', 'session: { trifecta: warn }\nservers: {}'],
+    ['an unknown descriptions setting', 'servers: { a: { descriptions: maybe } }'],
     ['an underscore in a server name', 'servers: { my_server: {} }'],
     ['a server name with a dot', 'servers: { a.b: {} }'],
     ['content labels without a list', 'servers: { a: { resources: { labels: private } } }'],

@@ -16,6 +16,8 @@ export interface ServerPolicy {
   /** Whether resources or prompts are offered at all, and the labels a read counts as. */
   content(kind: ContentKind): { exposed: boolean; labels: ReadonlySet<Label> };
   allowsSampling: boolean;
+  /** Whether what the server says about its tools, prompts and resources is untrusted text. */
+  untrustedDescriptions: boolean;
 }
 
 type Matcher = (value: string) => boolean;
@@ -54,6 +56,7 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
     labelsOf: (tool) => new Set([...server.labels, ...toolLabels(tool)]),
     content: (kind) => content[kind],
     allowsSampling: server.sampling === 'allow',
+    untrustedDescriptions: server.descriptions === 'untrusted',
     checkCall(name, args) {
       if (!exposesTool(name)) {
         return { allowed: false, reason: `tool "${name}" is not allowed by policy` };

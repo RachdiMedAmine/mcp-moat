@@ -49,6 +49,12 @@ const ServerConfig = z.strictObject({
   unlisted: z.enum(['allow', 'deny']).default('deny'),
   /** Labels that apply to everything the server offers, on top of per-tool labels. */
   labels: Labels.default([]),
+  /**
+   * Whether the text the server writes about itself (tool, prompt and resource descriptions,
+   * instructions) is trusted. Untrusted text counts towards the session as soon as the client
+   * receives it, which is how a poisoned tool description is caught.
+   */
+  descriptions: z.enum(['trusted', 'untrusted']).default('trusted'),
   tools: z.record(z.string(), ToolRule).default({}),
   resources: ContentRule.default('deny'),
   prompts: ContentRule.default('deny'),

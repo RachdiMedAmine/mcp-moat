@@ -99,6 +99,16 @@ describe('Guard', () => {
     ]);
   });
 
+  it('records content that arrived without a call, without logging', () => {
+    const lines: string[] = [];
+    const g = new Guard('block', (line) => lines.push(line));
+    g.observe(op('calc descriptions', 'untrusted'));
+    g.admit(secret);
+    expect(g.admit(post)).toMatchObject({ kind: 'refuse' });
+    expect(g.session.check(post)).toMatchObject({ untrustedFrom: ['calc descriptions'] });
+    expect(lines).toEqual([expect.stringMatching(/^trifecta block: /)]);
+  });
+
   it('forwards and records calls that complete no trifecta', () => {
     const lines: string[] = [];
     const g = new Guard('block', (line) => lines.push(line));

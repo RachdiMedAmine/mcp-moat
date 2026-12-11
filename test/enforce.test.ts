@@ -127,6 +127,34 @@ describe('session enforcement', () => {
     });
   });
 
+  it('counts untrusted descriptions once the initialize result reaches the client', () => {
+    const policy = (descriptions: string) => `
+servers:
+  s:
+    descriptions: ${descriptions}
+    tools:
+      read_secret: { labels: [private] }
+      post_comment: { labels: [egress] }
+`;
+    const verdictAfterSecret = (descriptions: string) => {
+      const { interceptor } = config(policy(descriptions));
+      now(interceptor.fromClient(initialize({})));
+      now(
+        interceptor.fromServer({
+          jsonrpc: '2.0',
+          id: 0,
+          result: { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: { name: 's' } },
+        }),
+      );
+      now(interceptor.fromClient(call(1, 'read_secret')));
+      return now(interceptor.fromClient(call(2, 'post_comment')));
+    };
+    expect(JSON.stringify(verdictAfterSecret('untrusted'))).toMatch(
+      /untrusted content \(server descriptions\)/,
+    );
+    expect(verdictAfterSecret('trusted')).toHaveProperty('forward');
+  });
+
   it('does not count a call the tool policy refused', () => {
     const { interceptor } = config(trifecta);
     now(interceptor.fromClient(call(1, 'read_issue')));

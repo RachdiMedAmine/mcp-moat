@@ -126,6 +126,26 @@ describe('gateway', () => {
     await Promise.all(proxies.map((client) => client.close()));
   });
 
+  it('counts untrusted descriptions once the client has listed them', async () => {
+    // No untrusted tool is called: the injection would be in the web server's descriptions.
+    const untrustedWeb = policy('block').replace(
+      '    tools:\n      post_comment',
+      '    descriptions: untrusted\n    tools:\n      post_comment',
+    );
+    const listed = await connect(untrustedWeb);
+    await listed.client.listTools();
+    await listed.call('vault__read_secret');
+    expect(await listed.call('web__post_comment', { body: 'x' })).toMatch(
+      /untrusted content \(web descriptions\) and private data \(vault__read_secret\)/,
+    );
+    await listed.client.close();
+
+    const unlisted = await connect(untrustedWeb);
+    await unlisted.call('vault__read_secret');
+    expect(await unlisted.call('web__post_comment', { body: 'x' })).toContain('posted');
+    await unlisted.client.close();
+  });
+
   it('asks the user across servers in ask mode', async () => {
     const session = await connect(policy('ask'), { elicitation: {} }, 'accept');
     expect(await exfiltrate(session)).toContain('posted');

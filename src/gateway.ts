@@ -274,6 +274,15 @@ export async function runGateway({
   }
 
   /** Lists something from every live server that offers it, one failing server aside. */
+  /** Counts the descriptions in a list the client is about to receive, where untrusted. */
+  function described(found: { entry: Downstream }[]) {
+    for (const entry of new Set(found.map(({ entry }) => entry))) {
+      if (entry.policy.untrustedDescriptions) {
+        guard.observe({ name: `${entry.name} descriptions`, labels: new Set(['untrusted']) });
+      }
+    }
+  }
+
   async function gather<P extends { nextCursor?: string | undefined }, T>(
     offers: (entry: Downstream) => boolean,
     list: (entry: Downstream, cursor: string | undefined) => Promise<P>,
@@ -317,10 +326,13 @@ export async function runGateway({
       (entry, cursor) => entry.client.listTools({ cursor }, { timeout: NO_TIMEOUT }),
       (page) => page.tools,
     );
+    const exposed = found.filter(({ entry, item }) => entry.policy.exposesTool(item.name));
+    described(exposed);
     return {
-      tools: found
-        .filter(({ entry, item }) => entry.policy.exposesTool(item.name))
-        .map(({ entry, item }) => ({ ...item, name: entry.name + SEPARATOR + item.name })),
+      tools: exposed.map(({ entry, item }) => ({
+        ...item,
+        name: entry.name + SEPARATOR + item.name,
+      })),
     };
   });
 
@@ -350,6 +362,7 @@ export async function runGateway({
         (entry, cursor) => entry.client.listPrompts({ cursor }, { timeout: NO_TIMEOUT }),
         (page) => page.prompts,
       );
+      described(found);
       return {
         prompts: found.map(({ entry, item }) => ({
           ...item,
@@ -385,7 +398,7 @@ export async function runGateway({
         const owners = listedBy.get(item.uri) ?? new Set();
         listedBy.set(item.uri, owners.add(entry.name));
       }
-      return found.map(({ item }) => item);
+      return found;
     };
 
     const listTemplates = async () => {
@@ -396,7 +409,7 @@ export async function runGateway({
       );
       for (const entry of live()) entry.templates = [];
       for (const { entry, item } of found) entry.templates?.push(new UriTemplate(item.uriTemplate));
-      return found.map(({ item }) => item);
+      return found;
     };
 
     const owners = (uri: string) =>
@@ -425,12 +438,16 @@ export async function runGateway({
 
     upstream.setRequestHandler(ListResourcesRequestSchema, async () => {
       await ready;
-      return { resources: await listResources() };
+      const found = await listResources();
+      described(found);
+      return { resources: found.map(({ item }) => item) };
     });
 
     upstream.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
       await ready;
-      return { resourceTemplates: await listTemplates() };
+      const found = await listTemplates();
+      described(found);
+      return { resourceTemplates: found.map(({ item }) => item) };
     });
 
     upstream.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {

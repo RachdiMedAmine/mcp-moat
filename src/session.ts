@@ -84,6 +84,14 @@ export class Guard {
     }
   }
 
+  /**
+   * Records content that reached the client without a call, such as a server's tool
+   * descriptions. There is nothing to refuse: it has already arrived.
+   */
+  observe(operation: Operation): void {
+    this.session.record(operation);
+  }
+
   approved(operation: Operation, reason: string): void {
     this.log(`trifecta ask: approved by the user: ${reason}`);
     this.session.record(operation);

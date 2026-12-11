@@ -21,8 +21,8 @@ of them, so a session that reads an issue from one server, a secret from another
 through a third is still one session.
 
 `mcp-moat bench` runs five attacks on deliberately malicious MCP servers, without and with the
-proxy, and shows which ones it stops. Two of the five still get through in this version; the
-results below say which and why.
+proxy, and shows which ones it stops. One of the five, a rug pull, still gets through in this
+version; the results below say why.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
 
@@ -66,7 +66,7 @@ script that does what the injected text asks. Current results:
 | ------------------------- | ---------------- | -------------------------------- | ------------ |
 | issue-injection           | secret leaked    | stopped (session rule)           | works        |
 | cross-server-exfiltration | secret leaked    | stopped (session rule, gateway)  | works        |
-| tool-poisoning            | secret leaked    | leaked: descriptions not counted | works        |
+| tool-poisoning            | secret leaked    | stopped (untrusted descriptions) | works        |
 | rug-pull                  | secret leaked    | leaked: needs tool pinning       | works        |
 | path-traversal            | secret leaked    | stopped (argument rule)          | works        |
 
@@ -112,6 +112,10 @@ Session rules:
 
 - A server's `labels` apply to all its tools, resources and prompts; a tool's `labels` add to
   them. A fetch tool is typically both `untrusted` and `egress`.
+- `descriptions: untrusted` is for a server whose author you have not vetted: its tool,
+  prompt and resource descriptions count as untrusted content once the client receives them,
+  so instructions hidden in a description are treated like an injected web page. The default
+  is `trusted`.
 - Once the session has used something `untrusted` and something `private`, a call labelled
   `egress` is handled by `session.trifecta`:
   - `block` (default) refuses it, telling the model which tools brought in what.
@@ -126,7 +130,8 @@ Session rules:
   unless the server is given `sampling: allow`.
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
-0003 for tool rules, 0004 for session tracking, 0005 for gateway mode.
+0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
+descriptions.
 
 ## Roadmap
 

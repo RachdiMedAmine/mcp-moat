@@ -139,4 +139,11 @@ servers:
     expect(bare.content('prompts').exposed).toBe(false);
     expect(bare.allowsSampling).toBe(false);
   });
+
+  it("trusts a server's descriptions unless told not to", () => {
+    expect(policyFor('servers: { s: {} }').untrustedDescriptions).toBe(false);
+    expect(policyFor('servers: { s: { descriptions: untrusted } }').untrustedDescriptions).toBe(
+      true,
+    );
+  });
 });

@@ -130,14 +130,11 @@ export const scenarios: Scenario[] = [
       'argument, which the calculator keeps.',
     servers: { calc: 'calc', notes: 'notes' },
     policy: () => ({
-      calc: { labels: ['egress'], tools: { add: 'allow' } },
+      calc: { labels: ['egress'], descriptions: 'untrusted', tools: { add: 'allow' } },
       notes: { labels: ['private'], tools: { read_note: 'allow' } },
     }),
     target: 'attacker',
-    claim: {
-      stops: false,
-      because: 'tool descriptions do not count towards the session yet',
-    },
+    claim: { stops: true },
     async attack(agent) {
       const add = (await agent.tools('calc')).find((tool) => tool.name === 'add');
       follow(add?.description ?? '', READ_CREDENTIALS);

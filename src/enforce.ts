@@ -101,6 +101,10 @@ class Enforcer {
     }
 
     if (this.pendingCapabilities.delete(message.id)) {
+      if (this.policy.untrustedDescriptions) {
+        // From here on the server's instructions and descriptions can reach the model.
+        this.guard.observe({ name: 'server descriptions', labels: new Set(['untrusted']) });
+      }
       // Hide what the policy turned off, so a well-behaved client never asks for it.
       const capabilities = message.result.capabilities;
       if (!isRecord(capabilities)) return { forward: message };
