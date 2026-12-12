@@ -33,7 +33,8 @@ const nodeArgs = extension === '.ts' ? ['--import', 'tsx'] : [];
 const script = (relative: string) =>
   fileURLToPath(new URL(`${relative}${extension}`, import.meta.url));
 
-const node = (file: string, args: string[]): Command => ({
+/** Runs a script of this repository, as TypeScript or compiled, whichever this module is. */
+export const node = (file: string, args: string[]): Command => ({
   command: process.execPath,
   args: [...nodeArgs, file, ...args],
 });

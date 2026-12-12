@@ -2,3 +2,4 @@ dist/
 coverage/
 package-lock.json
 build/
+bench/replay/tasks.json
