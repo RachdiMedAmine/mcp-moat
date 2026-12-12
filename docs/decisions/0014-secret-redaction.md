@@ -15,11 +15,11 @@ judge where data may go; they do not stop the secret reaching the model in the f
 ## Decision
 
 **Secrets in what servers send back are replaced before the client sees them.** Every string
-in a tool result, resource read, prompt, error answer and server log message is scanned, and
-each secret becomes `[redacted:<kind>]`. The rest of the result is kept: the model can still
-use a `.env` file whose values it cannot see. This applies whatever the labels say, since a
-secret can turn up in any output. Tool lists and descriptions are not rewritten: they are
-pinned as the server sends them (ADR 0009).
+and field name in a tool result, resource read, prompt, error answer and server log message is
+scanned, and each secret becomes `[redacted:<kind>]`. The rest of the result is kept: the
+model can still use a `.env` file whose values it cannot see. This applies whatever the labels
+say, since a secret can turn up in any output. Tool lists and descriptions are not rewritten:
+they are pinned as the server sends them (ADR 0009).
 
 **Secrets in the arguments of egress calls are refused, not rewritten.** If a call labelled
 `egress` carries a secret, mcp-moat refuses it by default (`redaction.arguments: block`), or
@@ -29,6 +29,12 @@ would send a call the model did not make and hide that anything happened. Calls 
 `egress` label are not checked: passing a token to a tool that stores or uses it locally is
 normal. When the session rule also objects to the same call, the stricter mode wins and both
 reasons are given.
+
+**Binary data is skipped only where MCP defines it.** The blob of a resource and the data of an
+image or audio block are left alone when they are base64, because a match inside base64 is
+noise and rewriting it would corrupt the file. Skipping every field called `blob` would let a
+secret through under that name, so text there is scanned, and so is everything in structured
+content. Arguments have no binary fields in MCP, so nothing in them is skipped.
 
 **Only known formats are detected.** The built-in kinds have a fixed prefix or a fixed frame:
 AWS, GitHub, GitLab, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs, private key
@@ -53,7 +59,9 @@ Redaction reduces how often a secret reaches the model; it does not guarantee it
 - **False negatives.** A secret in a format nobody described, such as a plain password,
   an internal token or a key from a provider not listed, passes. So does one that is
   encoded (base64, URL-encoded, split across lines or across two results) or inside binary
-  data, which is not scanned: resource blobs and image and audio data are left as they are.
+  data, which is not scanned. An AWS secret key has no prefix, so it is found only when its
+  name is in the same string (`aws_secret_access_key=...`), not when the two are a JSON field
+  and its value.
 - **False positives.** A string that has the shape of a key but is not one (a documentation
   example, a test fixture) is rewritten too. A tool that has to read real keys, such as a
   secrets manager, needs `redaction: off` or a disabled kind.

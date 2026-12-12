@@ -151,6 +151,13 @@ describe('Guard secret checks', () => {
     expect(JSON.stringify([admission, lines])).not.toContain(token);
   });
 
+  it.each([
+    ['a field name', { headers: { [token]: '' } }],
+    ['a field that usually holds file data', { uri: 'file:///k', blob: token }],
+  ])('refuses a secret hidden in %s', (_, args) => {
+    expect(guard('block').g.admit({ ...post, args })).toMatchObject({ kind: 'refuse' });
+  });
+
   it('asks in ask mode and lets it through in log and off modes', () => {
     expect(guard('ask').g.admit(leak)).toMatchObject({ kind: 'ask' });
     const logged = guard('log');

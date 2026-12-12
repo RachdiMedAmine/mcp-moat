@@ -32,9 +32,12 @@ export const BUILT_IN_KINDS = Object.keys(BUILT_IN) as [BuiltInKind, ...BuiltInK
 export type Findings = Map<string, number>;
 
 export interface SecretScanner {
-  /** The secrets in every string inside `value`. */
-  find(value: unknown): Findings;
-  /** A copy of `value` with each secret replaced by `[redacted:<kind>]`. */
+  /** The secrets in the arguments of a call: every string and field name, with no exceptions. */
+  find(args: unknown): Findings;
+  /**
+   * A copy of what a server sent with each secret replaced by `[redacted:<kind>]`, in strings
+   * and in field names. Binary data is left alone.
+   */
   redact(value: unknown): { value: unknown; found: Findings };
 }
 
@@ -53,7 +56,7 @@ export function compileScanner({ disable = [], patterns = {} }: ScannerOptions):
       new RegExp(source, 'g'),
     ]),
   ];
-  const redact = (value: unknown) => {
+  const scan = (value: unknown, skipBinary: boolean) => {
     const found: Findings = new Map();
     const rewrite = (text: string) => {
       let result = text;
@@ -65,9 +68,12 @@ export function compileScanner({ disable = [], patterns = {} }: ScannerOptions):
       }
       return result;
     };
-    return { value: walk(value, rewrite), found };
+    return { value: walk(value, rewrite, skipBinary), found };
   };
-  return { redact, find: (value) => redact(value).found };
+  return {
+    redact: (value) => scan(value, true),
+    find: (args) => scan(args, false).found,
+  };
 }
 
 /** Why a custom pattern cannot be used, or undefined if it can. */
@@ -90,20 +96,49 @@ export function describeFindings(found: Findings): string {
     .join(', ');
 }
 
-/**
- * Applies `rewrite` to every string in a JSON value. Base64 payloads (resource blobs, image and
- * audio data) are left alone: a pattern matched inside base64 is noise, and rewriting it would
- * corrupt the file.
- */
-function walk(value: unknown, rewrite: (text: string) => string): unknown {
+/** Applies `rewrite` to every string and field name in a JSON value. */
+function walk(value: unknown, rewrite: (text: string) => string, skipBinary: boolean): unknown {
   if (typeof value === 'string') return rewrite(value);
-  if (Array.isArray(value)) return value.map((item) => walk(item, rewrite));
+  if (Array.isArray(value)) return value.map((item) => walk(item, rewrite, skipBinary));
   if (value === null || typeof value !== 'object') return value;
-  const binary = 'type' in value && (value.type === 'image' || value.type === 'audio');
+  const names = new Map<string, number>();
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      key === 'blob' || (binary && key === 'data') ? item : walk(item, rewrite),
-    ]),
+    Object.entries(value).map(([key, item]) => {
+      const name = claim(rewrite(key), names);
+      if (skipBinary && isBinary(value, key, item)) return [name, item];
+      // Structured content is the server's own JSON, so no field in it is binary by definition.
+      return [name, walk(item, rewrite, skipBinary && key !== 'structuredContent')];
+    }),
   );
+}
+
+/**
+ * Takes `name`, numbered if it is taken: two secrets of one kind redact to the same field name.
+ * `taken` keeps the last number used for each name, so a server sending thousands of them
+ * cannot make this slow.
+ */
+function claim(name: string, taken: Map<string, number>): string {
+  let n = taken.get(name) ?? 1;
+  let free = name;
+  while (taken.has(free)) {
+    n += 1;
+    free = `${name} (${String(n)})`;
+  }
+  taken.set(name, n);
+  if (free !== name) taken.set(free, 1);
+  return free;
+}
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/**
+ * Whether a field is binary data as MCP defines it: the blob of a resource, or the data of an
+ * image or audio block. A pattern matched inside base64 is noise, and rewriting it would
+ * corrupt the file. Anything else under those names is text, and is scanned.
+ */
+function isBinary(parent: object, key: string, item: unknown): boolean {
+  const binaryField =
+    (key === 'blob' && 'uri' in parent) ||
+    (key === 'data' && 'type' in parent && (parent.type === 'image' || parent.type === 'audio'));
+  return binaryField && typeof item === 'string' && BASE64.test(item);
 }

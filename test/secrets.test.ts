@@ -63,7 +63,7 @@ describe('compileScanner', () => {
     const result = {
       content: [
         { type: 'text', text: `${SAMPLES['github-token'] ?? ''} and ${SAMPLES.jwt ?? ''}` },
-        { type: 'image', data: SAMPLES['github-token'], mimeType: 'image/png' },
+        { type: 'image', data: blob, mimeType: 'image/png' },
         { type: 'resource', resource: { uri: 'file:///k', blob } },
       ],
       structuredContent: { keys: [SAMPLES['github-token'], SAMPLES['aws-access-key']] },
@@ -79,6 +79,41 @@ describe('compileScanner', () => {
       structuredContent: { keys: ['[redacted:github-token]', '[redacted:aws-access-key]'] },
     });
     expect(result.content[0]?.text).toContain('ghp_');
+  });
+
+  it('redacts secrets used as field names, without losing a field', () => {
+    const other = `ghp_${fill(36, 'Zy9')}`;
+    const keys = { [SAMPLES['github-token'] ?? '']: 'active', [other]: 'revoked', plain: 1 };
+    const { value, found } = scanner.redact({ structuredContent: { keys } });
+    expect(found).toEqual(new Map([['github-token', 2]]));
+    expect(value).toEqual({
+      structuredContent: {
+        keys: {
+          '[redacted:github-token]': 'active',
+          '[redacted:github-token] (2)': 'revoked',
+          plain: 1,
+        },
+      },
+    });
+  });
+
+  it('skips binary data only where MCP defines it and only when it is base64', () => {
+    const aws = SAMPLES['aws-access-key'];
+    const github = SAMPLES['github-token'];
+    const found = (value: unknown) => describeFindings(scanner.redact(value).found);
+    expect(found({ contents: [{ text: 'x', blob: aws }] })).toBe('1 aws-access-key');
+    expect(found({ structuredContent: { uri: 'file:///k', blob: aws } })).toBe('1 aws-access-key');
+    expect(found({ structuredContent: { type: 'image', data: aws } })).toBe('1 aws-access-key');
+    expect(found({ contents: [{ uri: 'file:///k', blob: github }] })).toBe('1 github-token');
+    expect(found({ content: [{ type: 'image', data: github }] })).toBe('1 github-token');
+  });
+
+  it('finds secrets anywhere in arguments, which have no binary fields', () => {
+    const aws = SAMPLES['aws-access-key'] ?? '';
+    const one = new Map([['aws-access-key', 1]]);
+    expect(scanner.find({ uri: 'file:///k', blob: aws })).toEqual(one);
+    expect(scanner.find({ type: 'image', data: aws })).toEqual(one);
+    expect(scanner.find({ headers: { [aws]: '' } })).toEqual(one);
   });
 
   it('redacts a private key cut off before its end line', () => {
