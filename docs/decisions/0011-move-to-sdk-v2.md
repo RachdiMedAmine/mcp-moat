@@ -2,7 +2,8 @@
 
 Date: 2026-12-11
 
-Status: accepted. Supersedes ADR 0006.
+Status: accepted. Supersedes ADR 0006. ADR 0015 makes the gateway serve 2026-07-28 over
+stdio.
 
 ## Context
 

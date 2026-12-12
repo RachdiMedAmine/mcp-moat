@@ -10,8 +10,13 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
-import { isInitializeRequest, McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+import {
+  isInitializeRequest,
+  McpServer,
+  ResourceTemplate,
+  SUPPORTED_PROTOCOL_VERSIONS,
+} from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
 
 const role = process.argv[2] ?? 'all';
@@ -22,7 +27,12 @@ const text = (value: string) => ({ content: [{ type: 'text' as const, text: valu
 const posted: string[] = [];
 
 function trifectaServer(): McpServer {
-  const server = new McpServer({ name: `trifecta-${role}`, version: '0.0.0' });
+  // Over stdio it serves the 2026-07-28 revision too, so tests can put a client of either era
+  // through mcp-moat; its push-style tools (confirm, ask_model) work for 2025 clients only.
+  const server = new McpServer(
+    { name: `trifecta-${role}`, version: '0.0.0' },
+    { supportedProtocolVersions: ['2026-07-28', ...SUPPORTED_PROTOCOL_VERSIONS] },
+  );
 
   if (plays('issues')) {
     server.registerTool(
@@ -147,5 +157,5 @@ if (process.argv[3] === 'http') {
     process.stdout.write(`listening ${String((http.address() as AddressInfo).port)}\n`);
   });
 } else {
-  await trifectaServer().connect(new StdioServerTransport());
+  serveStdio(trifectaServer);
 }

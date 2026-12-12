@@ -208,7 +208,11 @@ Session rules:
   `egress` is handled by `session.trifecta`:
   - `block` (default) refuses it, telling the model which tools brought in what.
   - `ask` asks the user through MCP elicitation and refuses unless they accept. A client
-    without elicitation support gets a refusal.
+    without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
+    with an `input_required` result, sealed so the answer cannot be reused for another call
+    (ADR 0015).
+  - Over `--listen`, mcp-moat speaks the 2025 revision; 2026-07-28 HTTP has no sessions to
+    track.
   - `log` lets it through and writes why to stderr.
 - Order does not matter, and an egress call is judged before its own labels count, so the
   first fetch in a session is allowed.
@@ -226,18 +230,19 @@ Session rules:
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction.
+descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
+0015 for asking 2026-07-28 clients.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
 block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
-Streamable HTTP to servers and from clients, secret redaction.
+Streamable HTTP to servers and from clients, secret redaction, `ask` for clients on the
+2026-07-28 revision.
 
 Still for v0.1: npm publish.
 
-v0.2: benchmark results that include
-other gateways, `ask` for clients on the 2026-07-28 protocol.
+v0.2: benchmark results that include other gateways.
 
 v0.3: optional injection-detection model, policy packs, Docker image.
 

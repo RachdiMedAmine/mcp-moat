@@ -95,7 +95,10 @@ so the table can be checked rather than believed.
   through that server is invisible. Every server that can send data out must go through
   mcp-moat, in the same gateway, for session rules to hold.
 - **A client that answers approval questions by itself.** `ask` mode trusts the client to put
-  the question to a person. One that auto-accepts turns `ask` into `log`.
+  the question to a person. One that auto-accepts turns `ask` into `log`. On the 2026-07-28
+  revision the answer comes back in the retried call; the sealed state stops it from being
+  edited, replayed or spent on other arguments, but not from being given by the client
+  itself (ADR 0015).
 - **Egress by the client itself.** Some clients render Markdown images or follow links in the
   model's reply. A URL with data in its query string leaks without any tool call. That has to
   be fixed in the client.

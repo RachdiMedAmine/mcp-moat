@@ -177,3 +177,42 @@ describe('Guard secret checks', () => {
     expect(asking.admit(leak)).toMatchObject({ kind: 'ask' });
   });
 });
+
+describe('Guard answers from an earlier round', () => {
+  const primedGuard = (mode: TrifectaMode = 'ask') => {
+    const g = new Guard(mode, () => undefined, noAudit);
+    g.admit(issue);
+    g.admit(secret);
+    return g;
+  };
+  const asked = (g: Guard) => {
+    const admission = g.admit(post);
+    if (admission.kind !== 'ask') throw new Error('expected a question');
+    return admission.reason;
+  };
+
+  it('forwards an accepted call and records it, or refuses a declined one', () => {
+    const g = primedGuard();
+    expect(g.admitAnswered(post, asked(g), 'accept')).toEqual({ kind: 'forward' });
+    expect(g.admitAnswered(post, asked(g), 'decline')).toMatchObject({
+      kind: 'refuse',
+      reason: expect.stringMatching(/declined by the user$/) as string,
+    });
+  });
+
+  it('asks again when the reason has changed since the question', () => {
+    const g = primedGuard();
+    expect(g.admitAnswered(post, 'an older reason', 'accept')).toMatchObject({ kind: 'ask' });
+  });
+
+  it('lets later rounds of an approved call through while the reason holds', () => {
+    const g = primedGuard();
+    const reason = asked(g);
+    expect(g.admitContinued(post, reason)).toEqual({ kind: 'forward' });
+    expect(g.admitContinued(post, 'an older reason')).toMatchObject({ kind: 'ask' });
+    // A call that no longer needs a question is judged as any call.
+    expect(new Guard('ask', () => undefined, noAudit).admitContinued(post, reason)).toEqual({
+      kind: 'forward',
+    });
+  });
+});

@@ -45,6 +45,15 @@ All notable changes are listed here. The format follows
   (ADR 0014).
 - `mcp-moat bench` has a sixth scenario, `secret-in-output`.
 
+- `ask` mode works for clients on the 2026-07-28 revision: mcp-moat asks with an
+  `input_required` result whose state is sealed with an HMAC and bound to the call, its
+  arguments and the session. The gateway serves both revisions over stdio (ADR 0015).
+
+### Fixed
+
+- In single-server mode, a refusal sent to a 2026-07-28 client lacked `resultType`, so the
+  client rejected it.
+
 ### Changed
 
 - Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`

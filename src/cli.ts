@@ -178,6 +178,8 @@ async function runGatewayCommand(cli: Extract<CliCommand, { kind: 'gateway' }>):
         version: version(),
         upstream,
         ready,
+        // Over HTTP, mcp-moat's sessions are 2025-era ones; 2026-07-28 has none (ADR 0015).
+        eras: cli.listen === undefined ? 'both' : 'legacy',
       });
     } finally {
       audit.close();

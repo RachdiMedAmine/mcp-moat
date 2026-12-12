@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 
-Status: accepted
+Status: accepted. ADR 0015 explains why `--listen` stays on the 2025 revision.
 
 ## Context
 
