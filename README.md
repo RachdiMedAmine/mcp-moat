@@ -220,7 +220,9 @@ Session rules:
 - Once the session has used something `untrusted` and something `private`, a call labelled
   `egress` is handled by `session.trifecta`:
   - `block` (default) refuses it, telling the model which tools brought in what.
-  - `ask` asks the user through MCP elicitation and refuses unless they accept. A client
+  - `ask` asks the user through MCP elicitation and refuses unless they accept. The question
+    shows the call's arguments, each quoted on one line so that text written by an attacker
+    cannot pass for mcp-moat's (ADR 0018). A client
     without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
     with an `input_required` result, sealed so the answer cannot be reused for another call
     (ADR 0015).
@@ -245,7 +247,7 @@ The reasoning behind these rules, and their limits, is in [docs/decisions](docs/
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
-count of false alarms.
+count of false alarms, 0018 for the question in `ask` mode.
 
 ## Roadmap
 

@@ -324,7 +324,7 @@ export async function runGateway({
       return `${reason}; ${why}`;
     }
     return inputRequired({
-      inputRequests: { [APPROVAL_KEY]: approvalRequest(reason) },
+      inputRequests: { [APPROVAL_KEY]: approvalRequest(admission.question) },
       requestState: seal.mint({
         operation: operation.name,
         args: digestOf(operation.args ?? {}),

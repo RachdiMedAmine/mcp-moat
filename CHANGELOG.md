@@ -63,6 +63,8 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
+- The question in `ask` mode shows the arguments of the call, not only the name of the tool
+  (ADR 0018).
 - Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`
   and `@modelcontextprotocol/client` 2.5.0, pinned (ADR 0011). Behaviour is unchanged, except
   that a stdio line that is not JSON at all is now skipped without a log line.

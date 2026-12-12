@@ -91,7 +91,9 @@ describe.each([
     try {
       expect(await attack(session)).toContain('posted');
       expect(session.questions).toHaveLength(1);
-      expect(session.questions[0]).toMatch(/^mcp-moat: .*untrusted content.*Allow this call\?$/);
+      expect(session.questions[0]).toMatch(
+        /^mcp-moat is holding a call to .*post_comment\.\n\nbody: "hello"\n\nWhy: .*untrusted content.*\nAllow this call\?$/,
+      );
     } finally {
       await session.client.close();
     }

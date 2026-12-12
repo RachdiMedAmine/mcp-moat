@@ -2,7 +2,6 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { digestOf } from './audit.js';
 import { canonical } from './canonical.js';
 import { isRecord } from './refusals.js';
-import { approvalQuestion } from './session.js';
 
 /**
  * The key mcp-moat's question has in an `input_required` result, and the client's answer in
@@ -124,12 +123,12 @@ export function approvalAnswer(inputResponses: unknown): 'accept' | 'decline' {
 }
 
 /** The question mcp-moat embeds in an `input_required` result. */
-export function approvalRequest(reason: string) {
+export function approvalRequest(question: string) {
   return {
     method: 'elicitation/create' as const,
     params: {
       mode: 'form' as const,
-      message: approvalQuestion(reason),
+      message: question,
       requestedSchema: { type: 'object' as const, properties: {} },
     },
   };

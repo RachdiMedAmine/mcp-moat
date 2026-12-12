@@ -149,7 +149,11 @@ describe('gateway', () => {
   it('asks the user across servers in ask mode', async () => {
     const session = await connect(policy('ask'), { elicitation: {} }, 'accept');
     expect(await exfiltrate(session)).toContain('posted');
-    expect(session.questions).toEqual([expect.stringMatching(/^mcp-moat: .*Allow this call\?$/)]);
+    expect(session.questions).toEqual([
+      expect.stringMatching(
+        /^mcp-moat is holding a call to web__post_comment\.\n\nbody: ".*\nAllow this call\?$/s,
+      ),
+    ]);
     await session.client.close();
   });
 

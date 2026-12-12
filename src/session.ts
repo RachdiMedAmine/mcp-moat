@@ -1,5 +1,6 @@
 import type { Audit, AuditEvent } from './audit.js';
 import type { ArgumentMode, Label, TrifectaMode } from './config.js';
+import { approvalQuestion } from './question.js';
 import { describeFindings, type SecretScanner } from './secrets.js';
 
 /** One call that brings data in or sends it out: a tool call, a resource read, a prompt. */
@@ -56,7 +57,10 @@ export class Session {
 }
 
 export type Admission =
-  { kind: 'forward' } | { kind: 'refuse'; reason: string } | { kind: 'ask'; reason: string };
+  | { kind: 'forward' }
+  | { kind: 'refuse'; reason: string }
+  /** `reason` is for logs; `question` shows the user the call itself. */
+  | { kind: 'ask'; reason: string; question: string };
 
 /** How secrets in the arguments of egress calls are handled (ADR 0014). */
 export interface SecretRule {
@@ -107,7 +111,8 @@ export class Guard {
     }
     if (concerns.some((concern) => concern.mode === 'ask')) {
       this.audit.record(call(operation, { decision: 'asked', reason }));
-      return { kind: 'ask', reason };
+      const question = approvalQuestion(operation, reason, this.secrets?.scanner);
+      return { kind: 'ask', reason, question };
     }
     this.log(`${heading(first)} log: ${reason}; allowed because the mode is "log"`);
     return this.forward(operation, { decision: 'forwarded', by: first.by, reason });
@@ -251,9 +256,4 @@ function trifectaReason(
     `this session has read untrusted content (${check.untrustedFrom.join(', ')}) and private ` +
     `data (${check.privateFrom.join(', ')}), and ${operation.name} can send data out`
   );
-}
-
-/** The question put to the user in `ask` mode. */
-export function approvalQuestion(reason: string): string {
-  return `mcp-moat: ${reason}. Allow this call?`;
 }
