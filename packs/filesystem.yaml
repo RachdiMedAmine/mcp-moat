@@ -1,0 +1,28 @@
+# Files in one folder, read only.
+# Reviewed against @modelcontextprotocol/server-filesystem 2.4.3 (16 tools).
+#
+# Files hold private data, and also text from other people: downloads, dependencies, documents
+# someone sent. Even a file name can carry an instruction. So reading counts as both.
+filesystem:
+  command: [npx, -y, '@modelcontextprotocol/server-filesystem@2.4.3', <folder>]
+  tools:
+    read_text_file: { labels: [untrusted, private] }
+    read_file: { labels: [untrusted, private] }
+    read_media_file: { labels: [untrusted, private] }
+    read_multiple_files: { labels: [untrusted, private] }
+    list_directory: { labels: [untrusted, private] }
+    list_directory_with_sizes: { labels: [untrusted, private] }
+    directory_tree: { labels: [untrusted, private] }
+    search_files: { labels: [untrusted, private] }
+    get_file_info: { labels: [private] }
+    list_allowed_directories: allow
+
+    # Writing keeps data on this machine, but can change what runs on it: a script, a Git hook.
+    # To let the agent write, replace `deny` with `allow`, or limit where:
+    #   write_file: { args: { path: '/home/me/project/docs/**' } }
+    write_file: deny
+    append_file: deny
+    edit_file: deny
+    create_directory: deny
+    move_file: deny
+    copy_file: deny

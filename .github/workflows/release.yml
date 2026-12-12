@@ -1,0 +1,134 @@
+name: Release
+
+# Pushing a version tag starts this. It publishes the image, and prepares the rest for the owner:
+# a draft release on GitHub and a staged version on npm. See docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  check:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      channel: ${{ steps.read.outputs.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: read
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but package.json says $version" >&2
+            exit 1
+          fi
+          grep -qF "## $version " CHANGELOG.md || { echo "CHANGELOG.md has no section for $version" >&2; exit 1; }
+          case "$version" in *-*) channel=beta ;; *) channel=latest ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: [check, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # For the signed statement of where the image was built.
+      id-token: write
+      attestations: write
+    env:
+      NAME: ghcr.io/rachdimedamine/mcp-moat
+      VERSION: ${{ needs.version.outputs.version }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Each platform is built and tested before anything is pushed; the push reuses the builds.
+      - name: Test the image
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --build-arg "IMAGE=$NAME:$VERSION" \
+              -t "$NAME:$VERSION" --load .
+            DOCKER_DEFAULT_PLATFORM="linux/$arch" MOAT_IMAGE="$NAME:$VERSION" \
+              npx vitest run test/image.e2e.test.ts --testTimeout 120000
+          done
+      - name: Push the image
+        id: push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "IMAGE=$NAME:$VERSION" \
+            -t "$NAME:$VERSION" -t "$NAME:$CHANNEL" --sbom true --provenance mode=max \
+            --metadata-file metadata.json --push .
+          echo "digest=$(jq -r '."containerimage.digest"' metadata.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  npm:
+    # npm only accepts this workflow once the package exists and names it as trusted publisher.
+    if: vars.NPM_TRUSTED_PUBLISHER == 'true'
+    needs: [image, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      # Staged, not published: the owner approves it on npm with a second factor.
+      - run: npm stage publish --tag "$CHANNEL"
+        env:
+          CHANNEL: ${{ needs.version.outputs.channel }}
+
+  draft:
+    needs: [image, version]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm pack
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+        run: |
+          awk -v title="## $VERSION " 'index($0, title) == 1 { on = 1; next } /^## / { on = 0 } on' \
+            CHANGELOG.md > notes.md
+          prerelease=false
+          if [ "$CHANNEL" = beta ]; then prerelease=true; fi
+          gh release create "$GITHUB_REF_NAME" "mcp-moat-$VERSION.tgz" --draft --verify-tag \
+            --title "$VERSION" --notes-file notes.md --prerelease="$prerelease"

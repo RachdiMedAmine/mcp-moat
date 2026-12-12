@@ -1,14 +1,22 @@
 {
   "name": "mcp-moat",
-  "version": "0.0.0",
+  "version": "0.3.0-beta.1",
   "description": "A local security proxy for MCP servers with session-wide data-flow rules and a repeatable attack benchmark.",
   "license": "Apache-2.0",
+  "author": "RachdiMedAmine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RachdiMedAmine/mcp-moat.git"
+  },
+  "homepage": "https://github.com/RachdiMedAmine/mcp-moat#readme",
+  "bugs": "https://github.com/RachdiMedAmine/mcp-moat/issues",
   "type": "module",
   "bin": {
     "mcp-moat": "dist/cli.js"
   },
   "files": [
     "dist",
+    "packs/*.yaml",
     "LICENSE",
     "README.md"
   ],
@@ -23,13 +31,14 @@
     "prompt-injection"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "compare": "tsx bench/compare/run.ts",
-    "prepublishOnly": "npm run build"
+    "replay": "tsx bench/replay/run.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.5.0",

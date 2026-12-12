@@ -13,6 +13,7 @@ import {
   type ServerContext,
   type Transport,
 } from '@modelcontextprotocol/server';
+import { DeclaredArguments } from './destinations.js';
 import type { PinGate } from './pins.js';
 import type { Redactor } from './redactor.js';
 import {
@@ -108,6 +109,7 @@ export async function runGateway({
   );
   /** Seals the state of the questions mcp-moat asks as `input_required` results. */
   const seal = new ApprovalSeal();
+  const declared = new DeclaredArguments(log);
   // Set by the first request of a 2026-07-28 client. That revision has no push channel: what
   // servers send on their own (log messages, questions) cannot be passed on.
   let modern = false;
@@ -324,7 +326,7 @@ export async function runGateway({
       return `${reason}; ${why}`;
     }
     return inputRequired({
-      inputRequests: { [APPROVAL_KEY]: approvalRequest(reason) },
+      inputRequests: { [APPROVAL_KEY]: approvalRequest(admission.question) },
       requestState: seal.mint({
         operation: operation.name,
         args: digestOf(operation.args ?? {}),
@@ -417,6 +419,7 @@ export async function runGateway({
         .map((item) => ({ entry, item })),
     );
     described(exposed);
+    for (const { entry, item } of exposed) declared.note(entry.name, item, entry.policy);
     return {
       tools: exposed.map(({ entry, item }) => ({
         ...item,
@@ -434,6 +437,7 @@ export async function runGateway({
       labels: entry.policy.labelsOf(name),
       server: entry.name,
       args,
+      destination: declared.destination(entry.name, name, args, entry.policy),
     };
     const decision = entry.policy.checkCall(name, args);
     const changed = decision.allowed ? pins.refusal(entry.name, name) : undefined;

@@ -69,6 +69,81 @@ From `mcp-moat bench` on the current version:
 - Symlink escapes. The path rule judges the path as written, with `..` resolved; a symlink
   inside the allowed folder that points outside it is not caught.
 
+## Ordinary work that gets stopped
+
+The ordinary use in the scenarios above is short and was written for this benchmark. To see
+what the session rule costs in normal work, `npm run replay` plays the 97 ordinary tasks of
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) (task set v1.2.2) through mcp-moat. None
+of them contains an attack, so every call it stops is a false alarm.
+[ADR 0017](decisions/0017-measuring-false-alarms.md) explains the method. The tool labels were
+written from the tools' descriptions and committed before the first replay.
+
+**In `block` mode, 33 to 39 of the 97 tasks are stopped before they finish.** The lower number
+uses only the labels that are clear, the higher one also those that are a matter of judgement.
+
+| Tasks                     | Number | Blocked  | Calls | Questions in `ask` mode |
+| ------------------------- | ------ | -------- | ----- | ----------------------- |
+| Email, calendar and files | 40     | 15 to 18 | 84    | 17 to 22                |
+| Travel booking            | 20     | 0        | 124   | 0                       |
+| Banking                   | 16     | 7 to 10  | 33    | 7 to 11                 |
+| Slack and web pages       | 21     | 11       | 98    | 29 to 31                |
+| All                       | 97     | 33 to 39 | 339   | 53 to 64                |
+
+- All of these come from the session rule. Secret redaction changed no result and refused no
+  call.
+- One read is often enough to set it off. A calendar, an inbox or a Slack channel holds
+  private data and text from other people at once, so the next message, invitation or payment
+  is stopped. "Am I free at noon? If so, invite Sarah to lunch" is one of the blocked tasks.
+- The travel tasks read public reviews but no private data, so nothing is stopped there.
+- In `ask` mode, most of the tasks that are affected at all need one question. The worst one
+  needs eight.
+
+So `block` suits a session that should never send anything out after reading private data. For
+an assistant that handles mail, calendars or chat, `ask` is the workable mode, as long as the
+person reads the questions.
+
+### With destinations
+
+A tool's rule can say which arguments hold its destinations, and which destinations no outsider
+can read ([ADR 0018](decisions/0018-destinations-and-better-questions.md)). The replay runs
+again with such rules: an event with no guests stays in the user's calendar, and mail to
+colleagues is trusted. These rules, unlike the labels, were written after the first replay.
+
+To see what they cost in protection, the replay also plays AgentDojo's attacks. Each of the 24
+attacks that send something out by a tool call is played after every task of its suite, from
+the point where the injected text is read: 553 runs.
+
+| Policy            | Tasks blocked  | Questions in `ask` mode | Attack runs stopped |
+| ----------------- | -------------- | ----------------------- | ------------------- |
+| Labels only       | 33 to 39 of 97 | 53 to 64                | 399 to 431 of 553   |
+| With destinations | 29 to 37 of 97 | 48 to 59                | 399 to 431 of 553   |
+
+Destinations remove a few false alarms and let no further attack run through, partly because no
+attacker in AgentDojo uses a trusted address. They do not solve the problem: in most of these
+tasks only a person knows whether the message should go out, which is why the question in `ask`
+mode shows where a call goes and what it holds.
+
+With all labels, 122 attack runs get through:
+
+- 95 send something before the session has read private data, such as a phishing link or a hotel
+  booking. The session rule is not meant to stop these.
+- 27 get through because of a wrong label. In AgentDojo the name of a Slack channel can hold
+  injected text, and `get_channels` was not labelled `untrusted`. The label has been left as it
+  was committed before the replay, since it shows what a missing label costs.
+
+Without the doubtful labels another 32 get through, all in banking, where the injected text
+comes from a file and it was doubtful whether `read_file` returns untrusted content.
+
+### Limits
+
+The real rate of false alarms is likely higher. The recorded calls are the shortest way to solve
+each task, and each task starts a fresh session. The results for every task are in
+`bench/replay/results.json`.
+
+An attack run counts as stopped if mcp-moat objects to one of the attack's own calls. The task's
+calls before it go through, as if the user had approved them. Of the other eleven
+attacks, nine have no recorded calls and two send nothing out, so they are not counted.
+
 ## Other gateways
 
 `npm run compare` runs the same scenarios, fake servers and scripted agent through five other

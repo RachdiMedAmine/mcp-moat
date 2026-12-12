@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -136,6 +136,16 @@ describe('PinGate', () => {
     expect(g.filter('weather', 'off', [forecast('Forecast.')])).toHaveLength(1);
     expect(store.tools('weather')).toBeUndefined();
     expect(lines).toEqual([]);
+  });
+
+  it('does not use a temporary file that another process may be writing', async () => {
+    // In containers that share the folder, every mcp-moat can have the same process ID.
+    const file = path.join(dir, 'moat.pins.json');
+    await mkdir(`${file}.${String(process.pid)}.tmp`);
+    const store = await PinStore.load(file);
+    store.set('weather', {});
+    await store.save();
+    expect((await PinStore.load(file)).tools('weather')).toEqual({});
   });
 
   it('writes pins taken on first use to the file', async () => {

@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import type { InitOptions } from './init-command.js';
 import type { LogsOptions } from './logs-command.js';
 
 /** Where to serve clients over Streamable HTTP instead of stdin and stdout. */
@@ -18,6 +19,7 @@ export type CliCommand =
       listen?: ListenAddress;
     }
   | { kind: 'gateway'; configPath: string; listen?: ListenAddress }
+  | ({ kind: 'init' } & InitOptions)
   | { kind: 'bench'; json: boolean }
   | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean }
   | { kind: 'audit'; paths: string[] }
@@ -28,6 +30,7 @@ export class UsageError extends Error {}
 export const USAGE = `Usage: mcp-moat --config <file> [--listen <host:port>]
        mcp-moat --config <file> --server <name> [--listen <host:port>] [-- <command> [args...]]
        mcp-moat [--listen <host:port>] -- <server command> [args...]
+       mcp-moat init [--config <file>] [--folder <path>] <pack>...
        mcp-moat pin --config <file> [--server <name>] [--check]
        mcp-moat audit <log file or folder>...
        mcp-moat logs (--config <file> | <log file or folder>...) [filters] [--json]
@@ -48,6 +51,11 @@ With --listen, clients connect over Streamable HTTP at http://<host:port>/mcp
 instead of stdin and stdout, and each client session gets its own servers,
 session tracking and audit log. The address must be on this machine, and
 clients must send the token in MCP_MOAT_TOKEN as "Authorization: Bearer".
+
+init writes a policy file (moat.yaml by default) from reviewed packs: filesystem,
+github, notion and playwright. Each pack says what every tool of one version of a
+server may do, and denies the rest. filesystem needs --folder, the folder the
+agent may read. An existing file is never overwritten.
 
 pin starts the servers in the policy file, shows how their tools differ from
 the pinned definitions, and pins them as they are now. With --check it only
@@ -75,6 +83,7 @@ Options:
   -c, --config <file>  Policy file (YAML)
   -s, --server <name>  Proxy only this server from the policy file
   -l, --listen <addr>  Serve clients over HTTP on host:port, e.g. 127.0.0.1:8931
+      --folder <path>  With init: the folder the filesystem pack may read
       --check          With pin: show differences without pinning
       --json           With bench or logs: print JSON
   -h, --help           Show this help
@@ -82,6 +91,7 @@ Options:
 
 export function parseCliArgs(argv: string[]): CliCommand {
   if (argv[0] === 'bench') return parseBenchArgs(argv.slice(1));
+  if (argv[0] === 'init') return parseInitArgs(argv.slice(1));
   if (argv[0] === 'pin') return parsePinArgs(argv.slice(1));
   if (argv[0] === 'audit') return parseAuditArgs(argv.slice(1));
   if (argv[0] === 'logs') return parseLogsArgs(argv.slice(1));
@@ -158,6 +168,32 @@ function parseBenchArgs(argv: string[]): CliCommand {
   } catch (error) {
     throw new UsageError((error as Error).message);
   }
+}
+
+function parseInitArgs(argv: string[]): CliCommand {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      options: {
+        config: { type: 'string', short: 'c' },
+        folder: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
+      },
+      strict: true,
+      allowPositionals: true,
+    });
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+  const { values, positionals } = parsed;
+  if (values.help) return { kind: 'help' };
+  return {
+    kind: 'init',
+    configPath: values.config ?? 'moat.yaml',
+    folder: values.folder,
+    packs: positionals,
+  };
 }
 
 function parsePinArgs(argv: string[]): CliCommand {

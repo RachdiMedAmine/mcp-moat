@@ -1,6 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import {
+  argumentProblem,
+  patternProblem as trustedProblem,
+  type DestinationRule,
+} from './destinations.js';
 import { BUILT_IN_KINDS, patternProblem } from './secrets.js';
 
 export const LABELS = ['untrusted', 'private', 'egress'] as const;
@@ -10,12 +15,30 @@ const Labels = z.array(z.enum(LABELS));
 
 const ArgPatterns = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]);
 
+/** A string checked by a function that says what is wrong with it. */
+const checked = (problem: (value: string) => string | undefined) =>
+  z.string().superRefine((value, ctx) => {
+    const message = problem(value);
+    if (message !== undefined) ctx.addIssue({ code: 'custom', message });
+  });
+
+// Where a tool's calls send data (ADR 0018).
+const Destinations: z.ZodType<DestinationRule> = z.strictObject({
+  /** Arguments that hold destinations. */
+  args: z.array(checked(argumentProblem)).min(1),
+  /** Destinations that no outsider can read, so that sending there is not egress. */
+  trusted: z.array(checked(trustedProblem)).optional(),
+  /** What a call without a destination is: `allow` when it then stays with the user. */
+  none: z.literal('allow').optional(),
+});
+
 const ToolRule = z.union([
   z.literal('allow'),
   z.literal('deny'),
   z.strictObject({
     labels: Labels.optional(),
     args: z.record(z.string(), ArgPatterns).optional(),
+    to: Destinations.optional(),
   }),
 ]);
 
@@ -48,33 +71,51 @@ const ServerName = z
 export const PIN_MODES = ['block', 'log', 'off'] as const;
 export type PinMode = (typeof PIN_MODES)[number];
 
-const ServerConfig = z.strictObject({
-  command: Command.optional(),
-  /** A remote server, reached over Streamable HTTP, instead of a command. */
-  url: z.url({ protocol: /^https?$/ }).optional(),
-  /** Headers sent to a remote server; `${NAME}` is replaced by that environment variable. */
-  headers: z.record(z.string(), z.string()).default({}),
-  unlisted: z.enum(['allow', 'deny']).default('deny'),
-  /** Labels that apply to everything the server offers, on top of per-tool labels. */
-  labels: Labels.default([]),
-  /**
-   * Whether the text the server writes about itself (tool, prompt and resource descriptions,
-   * instructions) is trusted. Untrusted text counts towards the session as soon as the client
-   * receives it, which is how a poisoned tool description is caught.
-   */
-  descriptions: z.enum(['trusted', 'untrusted']).default('trusted'),
-  tools: z.record(z.string(), ToolRule).default({}),
-  resources: ContentRule.default('deny'),
-  prompts: ContentRule.default('deny'),
-  sampling: z.enum(['allow', 'deny']).default('deny'),
-  /** What happens when a tool differs from its pinned definition (ADR 0009). */
-  pinning: z.enum(PIN_MODES).default('block'),
-  /**
-   * `off` exempts the server from secret checks, for one whose job is to hand out secrets the
-   * agent is meant to use (ADR 0014).
-   */
-  redaction: z.enum(['on', 'off']).default('on'),
-});
+const ServerConfig = z
+  .strictObject({
+    command: Command.optional(),
+    /** A remote server, reached over Streamable HTTP, instead of a command. */
+    url: z.url({ protocol: /^https?$/ }).optional(),
+    /** Headers sent to a remote server; `${NAME}` is replaced by that environment variable. */
+    headers: z.record(z.string(), z.string()).default({}),
+    /**
+     * Environment variables meant for this server, such as its token. They must be set, and no
+     * other server in the config receives them.
+     */
+    env: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'not a variable name')).default([]),
+    unlisted: z.enum(['allow', 'deny']).default('deny'),
+    /** Labels that apply to everything the server offers, on top of per-tool labels. */
+    labels: Labels.default([]),
+    /**
+     * Whether the text the server writes about itself (tool, prompt and resource descriptions,
+     * instructions) is trusted. Untrusted text counts towards the session as soon as the client
+     * receives it, which is how a poisoned tool description is caught.
+     */
+    descriptions: z.enum(['trusted', 'untrusted']).default('trusted'),
+    tools: z.record(z.string(), ToolRule).default({}),
+    resources: ContentRule.default('deny'),
+    prompts: ContentRule.default('deny'),
+    sampling: z.enum(['allow', 'deny']).default('deny'),
+    /** What happens when a tool differs from its pinned definition (ADR 0009). */
+    pinning: z.enum(PIN_MODES).default('block'),
+    /**
+     * `off` exempts the server from secret checks, for one whose job is to hand out secrets the
+     * agent is meant to use (ADR 0014).
+     */
+    redaction: z.enum(['on', 'off']).default('on'),
+  })
+  .superRefine(({ labels, tools }, ctx) => {
+    for (const [name, rule] of Object.entries(tools)) {
+      if (typeof rule !== 'object' || rule.to === undefined) continue;
+      if (labels.includes('egress') || rule.labels?.includes('egress')) continue;
+      // Without the label the rule would do nothing, which its author cannot have meant.
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tools', name, 'to'],
+        message: '"to" needs the "egress" label on the tool or its server',
+      });
+    }
+  });
 
 export const TRIFECTA_MODES = ['block', 'ask', 'log'] as const;
 export type TrifectaMode = (typeof TRIFECTA_MODES)[number];
@@ -177,7 +218,12 @@ export async function loadConfig(file: string): Promise<Config> {
 
 /** Where a server is: a command to start, or a remote URL with the headers to send it. */
 export type Target =
-  | { kind: 'stdio'; command: string[] }
+  | {
+      kind: 'stdio';
+      command: string[];
+      /** Variables that belong to other servers, left out of this one's environment. */
+      withheld?: string[];
+    }
   | { kind: 'http'; url: URL; headers: Record<string, string> };
 
 /**
@@ -200,9 +246,9 @@ export function selectServer(
     throw new ConfigError(`server "${name}" has a command or URL in the config and one after "--"`);
   }
   if (server.command === undefined && server.url === undefined && commandFromArgs.length > 0) {
-    return { server, target: { kind: 'stdio', command: commandFromArgs } };
+    return { server, target: commandTarget(config, name, server, commandFromArgs, env) };
   }
-  return { server, target: targetOf(name, server, env) };
+  return { server, target: targetOf(config, name, server, env) };
 }
 
 /** Every server with where it is, for gateway mode, where the config must name them all. */
@@ -212,10 +258,40 @@ export function allServers(
 ): { name: string; server: ServerConfig; target: Target }[] {
   const entries = Object.entries(config.servers);
   if (entries.length === 0) throw new ConfigError('the config lists no servers');
-  return entries.map(([name, server]) => ({ name, server, target: targetOf(name, server, env) }));
+  return entries.map(([name, server]) => ({
+    name,
+    server,
+    target: targetOf(config, name, server, env),
+  }));
 }
 
-function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): Target {
+function commandTarget(
+  config: Config,
+  name: string,
+  server: ServerConfig,
+  command: string[],
+  env: NodeJS.ProcessEnv,
+): Target {
+  const unset = server.env.filter((variable) => !env[variable]);
+  if (unset.length > 0) {
+    throw new ConfigError(`server "${name}" needs ${unset.join(', ')} in the environment`);
+  }
+  const withheld = Object.values(config.servers)
+    .flatMap((other) => [...other.env, ...Object.values(other.headers).flatMap(variablesIn)])
+    .filter((variable) => !server.env.includes(variable));
+  return {
+    kind: 'stdio',
+    command,
+    ...(withheld.length > 0 && { withheld: [...new Set(withheld)] }),
+  };
+}
+
+function targetOf(
+  config: Config,
+  name: string,
+  server: ServerConfig,
+  env: NodeJS.ProcessEnv,
+): Target {
   if (server.command !== undefined && server.url !== undefined) {
     throw new ConfigError(`server "${name}" has both a command and a URL`);
   }
@@ -223,10 +299,13 @@ function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): T
     if (Object.keys(server.headers).length > 0) {
       throw new ConfigError(`server "${name}" has headers but no URL to send them to`);
     }
-    return { kind: 'stdio', command: server.command };
+    return commandTarget(config, name, server, server.command, env);
   }
   if (server.url === undefined) {
     throw new ConfigError(`server "${name}" has no command or URL`);
+  }
+  if (server.env.length > 0) {
+    throw new ConfigError(`server "${name}" is remote and has no environment; use headers`);
   }
   const url = new URL(server.url);
   // Headers usually carry a token; over plain HTTP anyone on the path could read it.
@@ -250,12 +329,17 @@ function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): T
   return { kind: 'http', url, headers };
 }
 
+const VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+
+const variablesIn = (value: string) =>
+  [...value.matchAll(VARIABLE)].flatMap(([, variable]) => variable ?? []);
+
 function expandVariables(
   value: string,
   missing: (variable: string) => never,
   env: NodeJS.ProcessEnv,
 ): string {
-  return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, variable: string) => {
+  return value.replace(VARIABLE, (_, variable: string) => {
     const found = env[variable];
     return found === undefined || found === '' ? missing(variable) : found;
   });

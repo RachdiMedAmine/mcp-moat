@@ -1,0 +1,44 @@
+# A browser without logins.
+# Reviewed against @playwright/mcp 0.0.87 (the 25 tools it offers by default). Tools behind
+# --caps (cookies, storage, network mocking and others) are not listed, so they are denied.
+#
+# Nearly every result can hold page content, so the whole server is untrusted. --isolated keeps
+# each session free of logins. If you remove it and sign in somewhere, pages hold your data too:
+# change the server's labels to [untrusted, private].
+playwright:
+  command: [npx, -y, '@playwright/mcp@0.0.87', --isolated]
+  labels: [untrusted]
+  tools:
+    # An address can carry data to whoever runs the site.
+    browser_navigate: { labels: [egress], to: { args: [url] } }
+    # Opens a page when given a url. Without one it lists, selects or closes tabs.
+    browser_tabs: { labels: [egress], to: { args: [url], none: allow } }
+
+    # What is typed, chosen or sent reaches the page that is open.
+    browser_type: { labels: [egress] }
+    browser_fill_form: { labels: [egress] }
+    browser_select_option: { labels: [egress] }
+    browser_press_key: { labels: [egress] }
+    browser_click: { labels: [egress] }
+    browser_handle_dialog: { labels: [egress] }
+
+    browser_snapshot: allow
+    browser_take_screenshot: allow
+    browser_find: allow
+    browser_wait_for: allow
+    browser_navigate_back: allow
+    browser_hover: allow
+    browser_drag: allow
+    browser_resize: allow
+    browser_emulate_media: allow
+    browser_console_messages: allow
+    browser_close: allow
+    # Request headers and bodies can hold session tokens.
+    browser_network_requests: { labels: [private] }
+    browser_network_request: { labels: [private] }
+
+    # These run code, or send files from this machine to the page.
+    browser_run_code_unsafe: deny
+    browser_evaluate: deny
+    browser_file_upload: deny
+    browser_drop: deny

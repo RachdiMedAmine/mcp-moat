@@ -1,10 +1,15 @@
-# mcp-moat
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/RachdiMedAmine/mcp-moat/main/assets/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/RachdiMedAmine/mcp-moat/main/assets/logo.svg" alt="mcp-moat" height="64">
+  </picture>
+</h1>
 
 A local proxy that sits between an MCP client (Claude Desktop, Claude Code, Cursor, any agent)
 and an MCP server, and enforces security rules on the traffic between them.
 
-Status: early development, not yet published. The plan for v0.1 is below; this README only
-describes what works today.
+Status: beta. The config format may still change before 1.0. This README only describes what works
+today.
 
 ## Why another MCP gateway
 
@@ -25,6 +30,24 @@ proxy, and shows which ones it stops. In this version all six are stopped, and t
 use of each set of tools still works.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
+
+## Quick start
+
+Requires Node 22 or later, or [Docker](#in-docker).
+
+```sh
+npm install -g mcp-moat@beta
+mcp-moat init --folder ~/projects/site filesystem github
+```
+
+This writes `moat.yaml` from reviewed policies ("packs") and prints the entry for your MCP
+client. There are packs for `filesystem`, `github`, `notion` and `playwright`. Each one says what
+every tool of one version of that server may do, with the reasons, and denies the rest. Read the
+file before you use it, then change what does not fit: it is an ordinary config, described below.
+ADR 0020 explains how the packs were made and checked.
+
+Once your client uses it, try it out: ask the agent to read a file and then to post something
+from it, and mcp-moat asks you first.
 
 ## Usage
 
@@ -79,6 +102,34 @@ Clients connect to `http://127.0.0.1:8931/mcp` and send `Authorization: Bearer
 $MCP_MOAT_TOKEN`. Only loopback addresses are accepted, and requests from web pages
 (`Host` or `Origin` not local) are refused. Each client session gets its own servers, session
 state and audit log, exactly as with stdio. The reasoning is in ADR 0012.
+
+### In Docker
+
+The image holds mcp-moat and the filesystem, GitHub and Notion servers, at the versions the packs
+were reviewed against, for amd64 and arm64. A server in it cannot read your other files or your
+environment.
+
+```sh
+mkdir moat
+docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" ghcr.io/rachdimedamine/mcp-moat:beta init --folder /work filesystem github
+```
+
+`init` prints the client entry to use. It mounts your project and the config read only, drops all
+privileges, and passes in only the tokens the servers need. Mount the folder that holds the
+config, not just the file: the pins and the audit log are kept there, and mcp-moat refuses to
+start if it would lose them.
+
+To use another server, build an image from this one:
+
+```dockerfile
+FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.1
+USER root
+RUN npm install -g some-mcp-server@1.2.3
+USER node
+```
+
+`--listen` accepts only loopback addresses, so a published port (`-p`) does not reach it. On Linux
+it works with `--network host`. ADR 0022 has the reasoning and the limits.
 
 ### Pinning
 
@@ -140,7 +191,7 @@ tools. If the log cannot be written, mcp-moat refuses calls rather than run unre
 ### Benchmark
 
 ```sh
-npx mcp-moat bench
+npx mcp-moat@beta bench
 ```
 
 Each attack plants a random secret and checks whether it reaches the attacker, first with the
@@ -159,6 +210,12 @@ script that does what the injected text asks. Current results:
 
 The command exits with 1 if a result differs from what this version claims. See
 [docs/benchmark.md](docs/benchmark.md) for the scenarios and what the benchmark cannot show.
+
+That protection has a cost. Replaying 97 ordinary agent tasks from the public AgentDojo set,
+`block` mode stops 33 to 39 of them before they finish, because reading an inbox and then
+sending a message looks the same whether or not it was an attack. Saying which destinations
+are trusted brings that to 29 to 37. `ask` mode puts a question to the user instead. [The details](docs/benchmark.md#ordinary-work-that-gets-stopped) are in
+the benchmark document, and `npm run replay` repeats the count.
 
 The same attacks also run through five other gateways: agentgateway, MCPProxy, Lasso's,
 IBM ContextForge and Docker's. All five keep a leaked key out of the agent's context. None
@@ -201,7 +258,35 @@ Tool rules:
 - `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
   argument contains spaces. In single-server mode it can also be given after `--`.
 - `url` replaces `command` for a remote server; `headers` go with it.
+- `env` lists the environment variables meant for a server, such as its token. The other servers
+  in the config do not receive them, and mcp-moat does not start if one is unset.
 - Server names are letters, digits and `-`.
+
+Where data goes:
+
+```yaml
+send_email:
+  labels: [egress]
+  to: { args: [recipients, cc, bcc], trusted: ['*@mycompany.com'] }
+create_calendar_event:
+  labels: [egress]
+  to: { args: ['attendees[].email'], none: allow }
+create_issue:
+  labels: [egress]
+  to: { args: [owner/repo], trusted: [myorg/internal-docs] }
+```
+
+- `to.args` names the arguments of an `egress` tool that hold its destinations, so that the
+  question in `ask` mode shows them first. List all of them: one left out is not checked.
+- A call whose destinations all match `to.trusted` does not count as egress for the session
+  rule. **Trust only places no outsider can read.** In the GitHub attack the data went to a public
+  repository of the same owner, so `myorg/*` would let it through.
+- `none: allow` does the same for a call that names no destination. Do not use it where a
+  missing destination means an existing one, such as a reply.
+- Patterns are globs. One that starts with `https://` is compared with the parsed URL, and
+  `https://*.mycompany.com` covers subdomains.
+- Anything unclear is not trusted: two addresses in one string, a URL with a user name, an
+  argument the tool does not declare. Secrets are refused whatever the destination.
 
 Session rules:
 
@@ -214,7 +299,9 @@ Session rules:
 - Once the session has used something `untrusted` and something `private`, a call labelled
   `egress` is handled by `session.trifecta`:
   - `block` (default) refuses it, telling the model which tools brought in what.
-  - `ask` asks the user through MCP elicitation and refuses unless they accept. A client
+  - `ask` asks the user through MCP elicitation and refuses unless they accept. The question
+    shows the call's arguments, each quoted on one line so that text written by an attacker
+    cannot pass for mcp-moat's (ADR 0018). A client
     without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
     with an `input_required` result, sealed so the answer cannot be reused for another call
     (ADR 0015).
@@ -238,18 +325,19 @@ Session rules:
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
-0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways.
+0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
+count of false alarms, 0018 for destinations and the
+question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases.
 
 ## Roadmap
 
-Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
-Streamable HTTP to servers and from clients, secret redaction, `ask` for clients on the
-2026-07-28 revision, benchmark results that include five other gateways.
+[CHANGELOG.md](CHANGELOG.md) lists what is there. Next:
 
-Still for v0.1: npm publish.
+- What people who try the beta run into, above all how often `ask` mode asks.
+- OAuth for remote servers.
 
-v0.3: optional injection-detection model, policy packs, Docker image.
+A model that detects injections was planned and dropped; ADR 0021 says why.
 
 ## Development
 

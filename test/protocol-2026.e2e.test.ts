@@ -174,7 +174,9 @@ servers:
         'mcp-moat.approval': {
           method: 'elicitation/create',
           params: {
-            message: expect.stringMatching(/untrusted content.*Allow this call\?/) as string,
+            message: expect.stringMatching(
+              /target: "prod"\n\nWhy: .*untrusted content.*\nAllow this call\?/,
+            ) as string,
           },
         },
       },

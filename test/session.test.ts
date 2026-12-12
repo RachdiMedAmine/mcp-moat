@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArgumentMode, Label, TrifectaMode } from '../src/config.js';
-import { noAudit } from '../src/audit.js';
+import { noAudit, type AuditEvent } from '../src/audit.js';
 import { compileScanner } from '../src/secrets.js';
 import { Guard, Session, type Operation } from '../src/session.js';
 
@@ -115,6 +115,26 @@ describe('Guard', () => {
     expect(lines).toEqual([expect.stringMatching(/^trifecta block: /)]);
   });
 
+  it('lets egress to a safe destination through, and says so in the audit log', () => {
+    const entries: AuditEvent[] = [];
+    const audit = { ...noAudit, record: (event: AuditEvent) => entries.push(event) };
+    const g = new Guard('block', () => undefined, audit);
+    const trusted: Operation = { ...post, destination: { entries: [], safe: 'trusted' } };
+    const unclear: Operation = { ...post, destination: { entries: [] } };
+    for (const operation of [trusted, issue, secret, trusted, unclear]) g.admit(operation);
+    const trustedOnly = 'it goes to trusted destinations only';
+    expect(
+      entries.flatMap((entry) => (entry.event === 'call' ? [[entry.decision, entry.reason]] : [])),
+    ).toEqual([
+      // Nothing to explain yet: any destination was fine.
+      ['forwarded', undefined],
+      ['forwarded', undefined],
+      ['forwarded', undefined],
+      ['forwarded', trustedOnly],
+      ['refused', expect.stringContaining('untrusted content')],
+    ]);
+  });
+
   it('forwards and records calls that complete no trifecta', () => {
     const lines: string[] = [];
     const g = new Guard('block', (line) => lines.push(line), noAudit);
@@ -156,6 +176,11 @@ describe('Guard secret checks', () => {
     ['a field that usually holds file data', { uri: 'file:///k', blob: token }],
   ])('refuses a secret hidden in %s', (_, args) => {
     expect(guard('block').g.admit({ ...post, args })).toMatchObject({ kind: 'refuse' });
+  });
+
+  it('refuses a secret whatever the destination', () => {
+    const destination = { entries: [], safe: 'trusted' as const };
+    expect(guard('block').g.admit({ ...leak, destination })).toMatchObject({ kind: 'refuse' });
   });
 
   it('asks in ask mode and lets it through in log and off modes', () => {

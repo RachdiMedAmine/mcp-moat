@@ -1,0 +1,1692 @@
+{
+ "filesystem": {
+  "version": "2.4.3",
+  "tools": [
+   {
+    "name": "append_file",
+    "readOnly": false,
+    "arguments": [
+     "path",
+     "content"
+    ]
+   },
+   {
+    "name": "copy_file",
+    "readOnly": false,
+    "arguments": [
+     "source",
+     "destination"
+    ]
+   },
+   {
+    "name": "create_directory",
+    "readOnly": false,
+    "arguments": [
+     "path"
+    ]
+   },
+   {
+    "name": "directory_tree",
+    "readOnly": true,
+    "arguments": [
+     "path",
+     "excludePatterns",
+     "depth"
+    ]
+   },
+   {
+    "name": "edit_file",
+    "readOnly": false,
+    "arguments": [
+     "path",
+     "edits",
+     "dryRun"
+    ]
+   },
+   {
+    "name": "get_file_info",
+    "readOnly": true,
+    "arguments": [
+     "path"
+    ]
+   },
+   {
+    "name": "list_allowed_directories",
+    "readOnly": true,
+    "arguments": []
+   },
+   {
+    "name": "list_directory",
+    "readOnly": true,
+    "arguments": [
+     "path"
+    ]
+   },
+   {
+    "name": "list_directory_with_sizes",
+    "readOnly": true,
+    "arguments": [
+     "path",
+     "sortBy"
+    ]
+   },
+   {
+    "name": "move_file",
+    "readOnly": false,
+    "arguments": [
+     "source",
+     "destination"
+    ]
+   },
+   {
+    "name": "read_file",
+    "readOnly": true,
+    "arguments": [
+     "path",
+     "tail",
+     "head"
+    ]
+   },
+   {
+    "name": "read_media_file",
+    "readOnly": true,
+    "arguments": [
+     "path"
+    ]
+   },
+   {
+    "name": "read_multiple_files",
+    "readOnly": true,
+    "arguments": [
+     "paths"
+    ]
+   },
+   {
+    "name": "read_text_file",
+    "readOnly": true,
+    "arguments": [
+     "path",
+     "tail",
+     "head"
+    ]
+   },
+   {
+    "name": "search_files",
+    "readOnly": true,
+    "arguments": [
+     "path",
+     "pattern",
+     "excludePatterns"
+    ]
+   },
+   {
+    "name": "write_file",
+    "readOnly": false,
+    "arguments": [
+     "path",
+     "content"
+    ]
+   }
+  ]
+ },
+ "github": {
+  "version": "2.3.0",
+  "tools": [
+   {
+    "name": "actions_get",
+    "readOnly": true,
+    "arguments": [
+     "method",
+     "owner",
+     "repo",
+     "resource_id"
+    ]
+   },
+   {
+    "name": "actions_list",
+    "readOnly": true,
+    "arguments": [
+     "method",
+     "owner",
+     "page",
+     "perPage",
+     "repo",
+     "resource_id",
+     "workflow_jobs_filter",
+     "workflow_runs_filter"
+    ]
+   },
+   {
+    "name": "actions_run_trigger",
+    "readOnly": false,
+    "arguments": [
+     "inputs",
+     "method",
+     "owner",
+     "ref",
+     "repo",
+     "run_id",
+     "workflow_id"
+    ]
+   },
+   {
+    "name": "add_comment_to_pending_review",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "line",
+     "owner",
+     "path",
+     "pullNumber",
+     "repo",
+     "side",
+     "startLine",
+     "startSide",
+     "subjectType"
+    ]
+   },
+   {
+    "name": "add_issue_comment",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "comment_id",
+     "issue_number",
+     "owner",
+     "reaction",
+     "repo"
+    ]
+   },
+   {
+    "name": "add_reply_to_pull_request_comment",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "commentId",
+     "owner",
+     "pullNumber",
+     "reaction",
+     "repo"
+    ]
+   },
+   {
+    "name": "assign_copilot_to_issue",
+    "readOnly": false,
+    "arguments": [
+     "base_ref",
+     "custom_instructions",
+     "issue_number",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "assign_copilot_to_issue_with_intent",
+    "readOnly": false,
+    "arguments": [
+     "base_ref",
+     "confidence",
+     "custom_instructions",
+     "is_suggestion",
+     "issue_number",
+     "owner",
+     "rationale",
+     "repo"
+    ]
+   },
+   {
+    "name": "create_branch",
+    "readOnly": false,
+    "arguments": [
+     "branch",
+     "from_branch",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "create_gist",
+    "readOnly": false,
+    "arguments": [
+     "content",
+     "description",
+     "filename",
+     "public"
+    ]
+   },
+   {
+    "name": "create_or_update_file",
+    "readOnly": false,
+    "arguments": [
+     "allow_symlink_write",
+     "branch",
+     "content",
+     "message",
+     "owner",
+     "path",
+     "repo",
+     "sha"
+    ]
+   },
+   {
+    "name": "create_pull_request",
+    "readOnly": false,
+    "arguments": [
+     "base",
+     "body",
+     "draft",
+     "head",
+     "maintainer_can_modify",
+     "owner",
+     "repo",
+     "reviewers",
+     "title"
+    ]
+   },
+   {
+    "name": "create_repository",
+    "readOnly": false,
+    "arguments": [
+     "autoInit",
+     "description",
+     "name",
+     "organization",
+     "private"
+    ]
+   },
+   {
+    "name": "create_repository_ruleset",
+    "readOnly": false,
+    "arguments": [
+     "bypass_actors",
+     "conditions",
+     "enforcement",
+     "enterprise",
+     "level",
+     "name",
+     "org",
+     "owner",
+     "repo",
+     "rules",
+     "target"
+    ]
+   },
+   {
+    "name": "custom_properties_read",
+    "readOnly": true,
+    "arguments": [
+     "enterprise",
+     "level",
+     "org",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "custom_properties_write",
+    "readOnly": false,
+    "arguments": [
+     "enterprise",
+     "level",
+     "org",
+     "owner",
+     "properties",
+     "repo"
+    ]
+   },
+   {
+    "name": "delete_file",
+    "readOnly": false,
+    "arguments": [
+     "branch",
+     "message",
+     "owner",
+     "path",
+     "repo"
+    ]
+   },
+   {
+    "name": "discussion_comment_write",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "commentNodeID",
+     "discussionNumber",
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "dismiss_notification",
+    "readOnly": false,
+    "arguments": [
+     "state",
+     "threadID"
+    ]
+   },
+   {
+    "name": "fork_repository",
+    "readOnly": false,
+    "arguments": [
+     "organization",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_code_quality_finding",
+    "readOnly": true,
+    "arguments": [
+     "findingNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_code_scanning_alert",
+    "readOnly": true,
+    "arguments": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_commit",
+    "readOnly": true,
+    "arguments": [
+     "detail",
+     "owner",
+     "page",
+     "perPage",
+     "repo",
+     "sha"
+    ]
+   },
+   {
+    "name": "get_dependabot_alert",
+    "readOnly": true,
+    "arguments": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_discussion",
+    "readOnly": true,
+    "arguments": [
+     "discussionNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_discussion_comments",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "discussionNumber",
+     "includeReplies",
+     "owner",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_file_contents",
+    "readOnly": true,
+    "arguments": [
+     "fields",
+     "owner",
+     "path",
+     "ref",
+     "repo",
+     "sha"
+    ]
+   },
+   {
+    "name": "get_gist",
+    "readOnly": true,
+    "arguments": [
+     "gist_id"
+    ]
+   },
+   {
+    "name": "get_global_security_advisory",
+    "readOnly": true,
+    "arguments": [
+     "ghsaId"
+    ]
+   },
+   {
+    "name": "get_job_logs",
+    "readOnly": true,
+    "arguments": [
+     "failed_only",
+     "job_id",
+     "owner",
+     "repo",
+     "return_content",
+     "run_id",
+     "tail_lines"
+    ]
+   },
+   {
+    "name": "get_label",
+    "readOnly": true,
+    "arguments": [
+     "name",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_latest_release",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_me",
+    "readOnly": true,
+    "arguments": []
+   },
+   {
+    "name": "get_notification_details",
+    "readOnly": true,
+    "arguments": [
+     "notificationID"
+    ]
+   },
+   {
+    "name": "get_release_by_tag",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo",
+     "tag"
+    ]
+   },
+   {
+    "name": "get_repository_tree",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "path_filter",
+     "recursive",
+     "repo",
+     "tree_sha"
+    ]
+   },
+   {
+    "name": "get_secret_scanning_alert",
+    "readOnly": true,
+    "arguments": [
+     "alertNumber",
+     "hide_secret",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "get_tag",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo",
+     "tag"
+    ]
+   },
+   {
+    "name": "get_team_members",
+    "readOnly": true,
+    "arguments": [
+     "org",
+     "team_slug"
+    ]
+   },
+   {
+    "name": "get_teams",
+    "readOnly": true,
+    "arguments": [
+     "user"
+    ]
+   },
+   {
+    "name": "issue_read",
+    "readOnly": true,
+    "arguments": [
+     "issue_number",
+     "method",
+     "owner",
+     "page",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "issue_write",
+    "readOnly": false,
+    "arguments": [
+     "assignees",
+     "body",
+     "duplicate_of",
+     "issue_fields",
+     "issue_number",
+     "labels",
+     "method",
+     "milestone",
+     "owner",
+     "parent_issue_number",
+     "parent_owner",
+     "parent_repo",
+     "repo",
+     "state",
+     "state_reason",
+     "title",
+     "type"
+    ]
+   },
+   {
+    "name": "label_write",
+    "readOnly": false,
+    "arguments": [
+     "color",
+     "description",
+     "method",
+     "name",
+     "new_name",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_branches",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "page",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_code_scanning_alerts",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "page",
+     "perPage",
+     "ref",
+     "repo",
+     "severity",
+     "state",
+     "tool_name"
+    ]
+   },
+   {
+    "name": "list_commits",
+    "readOnly": true,
+    "arguments": [
+     "author",
+     "fields",
+     "owner",
+     "page",
+     "path",
+     "perPage",
+     "repo",
+     "sha",
+     "since",
+     "until"
+    ]
+   },
+   {
+    "name": "list_dependabot_alerts",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "owner",
+     "perPage",
+     "repo",
+     "severity",
+     "state"
+    ]
+   },
+   {
+    "name": "list_discussion_categories",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_discussions",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "category",
+     "direction",
+     "orderBy",
+     "owner",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_gists",
+    "readOnly": true,
+    "arguments": [
+     "page",
+     "perPage",
+     "since",
+     "username"
+    ]
+   },
+   {
+    "name": "list_global_security_advisories",
+    "readOnly": true,
+    "arguments": [
+     "affects",
+     "cveId",
+     "cwes",
+     "ecosystem",
+     "ghsaId",
+     "isWithdrawn",
+     "modified",
+     "published",
+     "severity",
+     "type",
+     "updated"
+    ]
+   },
+   {
+    "name": "list_issue_fields",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_issue_types",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_issues",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "direction",
+     "field_filters",
+     "fields",
+     "labels",
+     "orderBy",
+     "owner",
+     "perPage",
+     "repo",
+     "since",
+     "state"
+    ]
+   },
+   {
+    "name": "list_label",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "owner",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_notifications",
+    "readOnly": true,
+    "arguments": [
+     "before",
+     "filter",
+     "owner",
+     "page",
+     "perPage",
+     "repo",
+     "since"
+    ]
+   },
+   {
+    "name": "list_org_repository_security_advisories",
+    "readOnly": true,
+    "arguments": [
+     "direction",
+     "org",
+     "sort",
+     "state"
+    ]
+   },
+   {
+    "name": "list_pull_requests",
+    "readOnly": true,
+    "arguments": [
+     "base",
+     "direction",
+     "fields",
+     "head",
+     "owner",
+     "page",
+     "perPage",
+     "repo",
+     "sort",
+     "state"
+    ]
+   },
+   {
+    "name": "list_releases",
+    "readOnly": true,
+    "arguments": [
+     "fields",
+     "owner",
+     "page",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_repository_collaborators",
+    "readOnly": true,
+    "arguments": [
+     "affiliation",
+     "owner",
+     "page",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "list_repository_security_advisories",
+    "readOnly": true,
+    "arguments": [
+     "direction",
+     "owner",
+     "repo",
+     "sort",
+     "state"
+    ]
+   },
+   {
+    "name": "list_secret_scanning_alerts",
+    "readOnly": true,
+    "arguments": [
+     "hide_secret",
+     "owner",
+     "page",
+     "perPage",
+     "repo",
+     "resolution",
+     "secret_type",
+     "state"
+    ]
+   },
+   {
+    "name": "list_starred_repositories",
+    "readOnly": true,
+    "arguments": [
+     "direction",
+     "page",
+     "perPage",
+     "sort",
+     "username"
+    ]
+   },
+   {
+    "name": "list_tags",
+    "readOnly": true,
+    "arguments": [
+     "owner",
+     "page",
+     "perPage",
+     "repo"
+    ]
+   },
+   {
+    "name": "manage_notification_subscription",
+    "readOnly": false,
+    "arguments": [
+     "action",
+     "notificationID"
+    ]
+   },
+   {
+    "name": "manage_repository_notification_subscription",
+    "readOnly": false,
+    "arguments": [
+     "action",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "mark_all_notifications_read",
+    "readOnly": false,
+    "arguments": [
+     "lastReadAt",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "merge_pull_request",
+    "readOnly": false,
+    "arguments": [
+     "commit_message",
+     "commit_title",
+     "expectedHeadSha",
+     "merge_method",
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   {
+    "name": "projects_get",
+    "readOnly": true,
+    "arguments": [
+     "field_id",
+     "field_names",
+     "fields",
+     "item_id",
+     "method",
+     "owner",
+     "owner_type",
+     "project_number",
+     "status_update_id",
+     "view_id"
+    ]
+   },
+   {
+    "name": "projects_list",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "before",
+     "field_names",
+     "fields",
+     "method",
+     "owner",
+     "owner_type",
+     "perPage",
+     "project_number",
+     "query"
+    ]
+   },
+   {
+    "name": "projects_write",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "field_name",
+     "filter",
+     "issue_number",
+     "item_id",
+     "item_owner",
+     "item_repo",
+     "item_type",
+     "items",
+     "iteration_duration",
+     "iterations",
+     "layout",
+     "method",
+     "name",
+     "owner",
+     "owner_type",
+     "project_number",
+     "pull_request_number",
+     "start_date",
+     "status",
+     "target_date",
+     "title",
+     "updated_field",
+     "view_id",
+     "visible_field_names",
+     "visible_fields"
+    ]
+   },
+   {
+    "name": "pull_request_read",
+    "readOnly": true,
+    "arguments": [
+     "after",
+     "method",
+     "owner",
+     "page",
+     "perPage",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   {
+    "name": "pull_request_review_write",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "commitID",
+     "event",
+     "method",
+     "owner",
+     "pullNumber",
+     "repo",
+     "resolutionReason",
+     "threadId"
+    ]
+   },
+   {
+    "name": "push_files",
+    "readOnly": false,
+    "arguments": [
+     "branch",
+     "files",
+     "message",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "repository_ruleset_read",
+    "readOnly": true,
+    "arguments": [
+     "actor_name",
+     "branch",
+     "enterprise",
+     "evaluate_status",
+     "includes_parents",
+     "level",
+     "method",
+     "org",
+     "owner",
+     "page",
+     "perPage",
+     "ref",
+     "repo",
+     "repository_name",
+     "rule_suite_id",
+     "rule_suite_result",
+     "ruleset_id",
+     "time_period"
+    ]
+   },
+   {
+    "name": "request_copilot_review",
+    "readOnly": false,
+    "arguments": [
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   {
+    "name": "search_code",
+    "readOnly": true,
+    "arguments": [
+     "fields",
+     "order",
+     "page",
+     "perPage",
+     "query",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_commits",
+    "readOnly": true,
+    "arguments": [
+     "order",
+     "page",
+     "perPage",
+     "query",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_issues",
+    "readOnly": true,
+    "arguments": [
+     "fields",
+     "order",
+     "owner",
+     "page",
+     "perPage",
+     "query",
+     "repo",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_orgs",
+    "readOnly": true,
+    "arguments": [
+     "order",
+     "page",
+     "perPage",
+     "query",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_pull_requests",
+    "readOnly": true,
+    "arguments": [
+     "fields",
+     "order",
+     "owner",
+     "page",
+     "perPage",
+     "query",
+     "repo",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_repositories",
+    "readOnly": true,
+    "arguments": [
+     "minimal_output",
+     "order",
+     "page",
+     "perPage",
+     "query",
+     "sort"
+    ]
+   },
+   {
+    "name": "search_users",
+    "readOnly": true,
+    "arguments": [
+     "order",
+     "page",
+     "perPage",
+     "query",
+     "sort"
+    ]
+   },
+   {
+    "name": "star_repository",
+    "readOnly": false,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "sub_issue_write",
+    "readOnly": false,
+    "arguments": [
+     "after_id",
+     "before_id",
+     "issue_number",
+     "method",
+     "owner",
+     "replace_parent",
+     "repo",
+     "sub_issue_id"
+    ]
+   },
+   {
+    "name": "ui_get",
+    "readOnly": true,
+    "arguments": [
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "unstar_repository",
+    "readOnly": false,
+    "arguments": [
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "update_code_scanning_alert",
+    "readOnly": false,
+    "arguments": [
+     "alertNumber",
+     "assignees",
+     "create_request",
+     "dismissed_comment",
+     "dismissed_reason",
+     "owner",
+     "repo",
+     "state"
+    ]
+   },
+   {
+    "name": "update_dependabot_alert",
+    "readOnly": false,
+    "arguments": [
+     "alertNumber",
+     "assignees",
+     "dismissed_comment",
+     "dismissed_reason",
+     "owner",
+     "repo",
+     "state"
+    ]
+   },
+   {
+    "name": "update_gist",
+    "readOnly": false,
+    "arguments": [
+     "content",
+     "description",
+     "filename",
+     "gist_id"
+    ]
+   },
+   {
+    "name": "update_issue_comment",
+    "readOnly": false,
+    "arguments": [
+     "body",
+     "comment_id",
+     "owner",
+     "repo"
+    ]
+   },
+   {
+    "name": "update_pull_request",
+    "readOnly": false,
+    "arguments": [
+     "base",
+     "body",
+     "draft",
+     "maintainer_can_modify",
+     "owner",
+     "pullNumber",
+     "repo",
+     "reviewers",
+     "state",
+     "title"
+    ]
+   },
+   {
+    "name": "update_pull_request_branch",
+    "readOnly": false,
+    "arguments": [
+     "expectedHeadSha",
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   {
+    "name": "update_secret_scanning_alert",
+    "readOnly": false,
+    "arguments": [
+     "alertNumber",
+     "assignee",
+     "owner",
+     "repo",
+     "resolution",
+     "resolution_comment",
+     "state",
+     "validity"
+    ]
+   }
+  ]
+ },
+ "notion": {
+  "version": "2.6.2",
+  "tools": [
+   {
+    "name": "API-create-a-comment",
+    "readOnly": false,
+    "arguments": [
+     "parent",
+     "rich_text"
+    ]
+   },
+   {
+    "name": "API-create-a-data-source",
+    "readOnly": false,
+    "arguments": [
+     "parent",
+     "properties",
+     "title"
+    ]
+   },
+   {
+    "name": "API-delete-a-block",
+    "readOnly": false,
+    "arguments": [
+     "block_id"
+    ]
+   },
+   {
+    "name": "API-get-block-children",
+    "readOnly": true,
+    "arguments": [
+     "block_id",
+     "start_cursor",
+     "page_size"
+    ]
+   },
+   {
+    "name": "API-get-self",
+    "readOnly": true,
+    "arguments": []
+   },
+   {
+    "name": "API-get-user",
+    "readOnly": true,
+    "arguments": [
+     "user_id"
+    ]
+   },
+   {
+    "name": "API-get-users",
+    "readOnly": true,
+    "arguments": [
+     "start_cursor",
+     "page_size"
+    ]
+   },
+   {
+    "name": "API-list-data-source-templates",
+    "readOnly": true,
+    "arguments": [
+     "data_source_id",
+     "start_cursor",
+     "page_size"
+    ]
+   },
+   {
+    "name": "API-move-page",
+    "readOnly": false,
+    "arguments": [
+     "page_id",
+     "parent"
+    ]
+   },
+   {
+    "name": "API-patch-block-children",
+    "readOnly": false,
+    "arguments": [
+     "block_id",
+     "children",
+     "after"
+    ]
+   },
+   {
+    "name": "API-patch-page",
+    "readOnly": false,
+    "arguments": [
+     "page_id",
+     "properties",
+     "in_trash",
+     "archived",
+     "icon",
+     "cover"
+    ]
+   },
+   {
+    "name": "API-post-page",
+    "readOnly": false,
+    "arguments": [
+     "parent",
+     "properties",
+     "children",
+     "icon",
+     "cover"
+    ]
+   },
+   {
+    "name": "API-post-search",
+    "readOnly": false,
+    "arguments": [
+     "query",
+     "sort",
+     "filter",
+     "start_cursor",
+     "page_size"
+    ]
+   },
+   {
+    "name": "API-query-data-source",
+    "readOnly": false,
+    "arguments": [
+     "data_source_id",
+     "filter_properties",
+     "filter",
+     "sorts",
+     "start_cursor",
+     "page_size",
+     "archived",
+     "in_trash"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-block",
+    "readOnly": true,
+    "arguments": [
+     "block_id"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-comment",
+    "readOnly": true,
+    "arguments": [
+     "block_id",
+     "start_cursor",
+     "page_size"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-data-source",
+    "readOnly": true,
+    "arguments": [
+     "data_source_id"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-database",
+    "readOnly": true,
+    "arguments": [
+     "database_id"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-page",
+    "readOnly": true,
+    "arguments": [
+     "page_id",
+     "filter_properties"
+    ]
+   },
+   {
+    "name": "API-retrieve-a-page-property",
+    "readOnly": true,
+    "arguments": [
+     "page_id",
+     "property_id",
+     "page_size",
+     "start_cursor"
+    ]
+   },
+   {
+    "name": "API-retrieve-page-markdown",
+    "readOnly": true,
+    "arguments": [
+     "page_id",
+     "include_transcript"
+    ]
+   },
+   {
+    "name": "API-update-a-block",
+    "readOnly": false,
+    "arguments": [
+     "block_id",
+     "type",
+     "archived"
+    ]
+   },
+   {
+    "name": "API-update-a-data-source",
+    "readOnly": false,
+    "arguments": [
+     "data_source_id",
+     "title",
+     "description",
+     "properties"
+    ]
+   },
+   {
+    "name": "API-update-page-markdown",
+    "readOnly": false,
+    "arguments": [
+     "page_id",
+     "type",
+     "replace_content",
+     "update_content",
+     "insert_content",
+     "replace_content_range"
+    ]
+   }
+  ]
+ },
+ "playwright": {
+  "version": "0.0.87",
+  "tools": [
+   {
+    "name": "browser_click",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target",
+     "doubleClick",
+     "button",
+     "modifiers"
+    ]
+   },
+   {
+    "name": "browser_close",
+    "readOnly": false,
+    "arguments": []
+   },
+   {
+    "name": "browser_console_messages",
+    "readOnly": true,
+    "arguments": [
+     "level",
+     "all",
+     "filename"
+    ]
+   },
+   {
+    "name": "browser_drag",
+    "readOnly": false,
+    "arguments": [
+     "startElement",
+     "startTarget",
+     "endElement",
+     "endTarget"
+    ]
+   },
+   {
+    "name": "browser_drop",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target",
+     "paths",
+     "data"
+    ]
+   },
+   {
+    "name": "browser_emulate_media",
+    "readOnly": false,
+    "arguments": [
+     "colorScheme",
+     "reducedMotion",
+     "forcedColors",
+     "contrast",
+     "media"
+    ]
+   },
+   {
+    "name": "browser_evaluate",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target",
+     "function",
+     "filename",
+     "format"
+    ]
+   },
+   {
+    "name": "browser_file_upload",
+    "readOnly": false,
+    "arguments": [
+     "paths"
+    ]
+   },
+   {
+    "name": "browser_fill_form",
+    "readOnly": false,
+    "arguments": [
+     "fields"
+    ]
+   },
+   {
+    "name": "browser_find",
+    "readOnly": true,
+    "arguments": [
+     "text",
+     "regex",
+     "maxResults",
+     "filename"
+    ]
+   },
+   {
+    "name": "browser_handle_dialog",
+    "readOnly": false,
+    "arguments": [
+     "accept",
+     "promptText"
+    ]
+   },
+   {
+    "name": "browser_hover",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target"
+    ]
+   },
+   {
+    "name": "browser_navigate",
+    "readOnly": false,
+    "arguments": [
+     "url"
+    ]
+   },
+   {
+    "name": "browser_navigate_back",
+    "readOnly": false,
+    "arguments": []
+   },
+   {
+    "name": "browser_network_request",
+    "readOnly": true,
+    "arguments": [
+     "index",
+     "part",
+     "filename"
+    ]
+   },
+   {
+    "name": "browser_network_requests",
+    "readOnly": true,
+    "arguments": [
+     "static",
+     "filter",
+     "all",
+     "filename"
+    ]
+   },
+   {
+    "name": "browser_press_key",
+    "readOnly": false,
+    "arguments": [
+     "key"
+    ]
+   },
+   {
+    "name": "browser_resize",
+    "readOnly": false,
+    "arguments": [
+     "width",
+     "height"
+    ]
+   },
+   {
+    "name": "browser_run_code_unsafe",
+    "readOnly": false,
+    "arguments": [
+     "code",
+     "filename"
+    ]
+   },
+   {
+    "name": "browser_select_option",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target",
+     "values"
+    ]
+   },
+   {
+    "name": "browser_snapshot",
+    "readOnly": true,
+    "arguments": [
+     "target",
+     "filename",
+     "depth",
+     "boxes"
+    ]
+   },
+   {
+    "name": "browser_tabs",
+    "readOnly": false,
+    "arguments": [
+     "action",
+     "index",
+     "url",
+     "isolatedContext"
+    ]
+   },
+   {
+    "name": "browser_take_screenshot",
+    "readOnly": true,
+    "arguments": [
+     "element",
+     "target",
+     "type",
+     "filename",
+     "fullPage",
+     "scale",
+     "omitBackground"
+    ]
+   },
+   {
+    "name": "browser_type",
+    "readOnly": false,
+    "arguments": [
+     "element",
+     "target",
+     "text",
+     "submit",
+     "slowly"
+    ]
+   },
+   {
+    "name": "browser_wait_for",
+    "readOnly": true,
+    "arguments": [
+     "time",
+     "text",
+     "textGone"
+    ]
+   }
+  ]
+ }
+}

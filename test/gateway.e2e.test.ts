@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import type { ClientCapabilities } from '@modelcontextprotocol/client';
-import { fixtureServer, gatewayTransport, proxiedTransport } from './helpers.js';
+import { everythingServer, fixtureServer, gatewayTransport, proxiedTransport } from './helpers.js';
 
 const part = (role: string) => JSON.stringify([...fixtureServer('trifecta-server'), role]);
 
@@ -57,8 +57,9 @@ async function connect(
   yaml: string,
   capabilities: ClientCapabilities = {},
   answer: 'accept' | 'decline' = 'accept',
+  env?: Record<string, string>,
 ): Promise<Connected> {
-  const transport = gatewayTransport(await writePolicy(yaml));
+  const transport = gatewayTransport(await writePolicy(yaml), env);
   let stderr = '';
   transport.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
   const client = new Client({ name: 'moat-test', version: '0.0.0' }, { capabilities });
@@ -146,10 +147,51 @@ describe('gateway', () => {
     await unlisted.client.close();
   });
 
+  it('gives a token only to the server it is meant for', async () => {
+    const everything = JSON.stringify(everythingServer());
+    const session = await connect(
+      `
+servers:
+  one: { command: ${everything}, env: [ONLY_FOR_ONE], tools: { get-env: allow } }
+  two: { command: ${everything}, tools: { get-env: allow } }
+`,
+      {},
+      'accept',
+      { ONLY_FOR_ONE: 'value-for-one' },
+    );
+    expect(await session.call('one__get-env')).toContain('value-for-one');
+    const other = await session.call('two__get-env');
+    expect(other).toMatch(/PATH/i);
+    expect(other).not.toContain('ONLY_FOR_ONE');
+    await session.client.close();
+  });
+
   it('asks the user across servers in ask mode', async () => {
     const session = await connect(policy('ask'), { elicitation: {} }, 'accept');
     expect(await exfiltrate(session)).toContain('posted');
-    expect(session.questions).toEqual([expect.stringMatching(/^mcp-moat: .*Allow this call\?$/)]);
+    expect(session.questions).toEqual([
+      expect.stringMatching(
+        /^mcp-moat is holding a call to web__post_comment\.\n\nbody: ".*\nAllow this call\?$/s,
+      ),
+    ]);
+    await session.client.close();
+  });
+
+  it('lets a trusted destination through, and shows any other in the question', async () => {
+    // The fixture's only argument stands in for a recipient.
+    const trusting = policy('ask').replace(
+      'post_comment: { labels: [egress] }',
+      'post_comment: { labels: [egress], to: { args: [body], trusted: [internal] } }',
+    );
+    expect(trusting).toContain('trusted');
+    const session = await connect(trusting, { elicitation: {} }, 'decline');
+    await session.client.listTools();
+    await session.call('issues__read_issue', { number: 1 });
+    await session.call('vault__read_secret');
+    expect(await session.call('web__post_comment', { body: 'internal' })).toContain('posted');
+    expect(session.questions).toEqual([]);
+    expect(await session.call('web__post_comment', { body: 'evil' })).toContain('declined');
+    expect(session.questions).toEqual([expect.stringContaining('To (body): "evil"')]);
     await session.client.close();
   });
 

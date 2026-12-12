@@ -16,6 +16,7 @@ import {
   type ApprovalState,
 } from './approvals.js';
 import { digestOf, type Audit } from './audit.js';
+import { DeclaredArguments } from './destinations.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
@@ -27,7 +28,7 @@ import {
   canElicitForm,
   isRecord,
 } from './refusals.js';
-import { approvalQuestion, call, type Guard, type Operation } from './session.js';
+import { call, type Admission, type Guard, type Operation } from './session.js';
 
 export interface EnforcerOptions {
   /** The server's name in the config, which its pins are kept under. */
@@ -66,6 +67,7 @@ class Enforcer {
   /** Seals the state of questions put to 2026-07-28 clients as `input_required` results. */
   private readonly seal = new ApprovalSeal();
   /** Calls forwarded with the user's approval, whose server may still ask for input. */
+  private readonly declared: DeclaredArguments;
   private readonly approvedCalls = new Map<RequestId, ApprovalState>();
 
   private readonly server: string;
@@ -84,6 +86,7 @@ class Enforcer {
     this.policy = policy;
     this.guard = guard;
     this.pins = pins;
+    this.declared = new DeclaredArguments(log);
     this.audit = audit;
     this.log = log;
     this.redactor = redactor;
@@ -177,6 +180,7 @@ class Enforcer {
       const exposed = this.pins
         .filter(this.server, this.policy.pinning, named)
         .filter((tool) => this.policy.exposesTool(tool.name));
+      for (const tool of exposed) this.declared.note(this.server, tool, this.policy);
       return { forward: { ...message, result: { ...message.result, tools: exposed } } };
     }
 
@@ -294,6 +298,9 @@ class Enforcer {
       labels: this.policy.labelsOf(String(name)),
       server: this.server,
       args,
+      destination: isRecord(args)
+        ? this.declared.destination(this.server, String(name), args, this.policy)
+        : undefined,
     };
     const changed = typeof name === 'string' ? this.pins.refusal(this.server, name) : undefined;
     const refusal = !decision.allowed
@@ -360,7 +367,7 @@ class Enforcer {
       case 'refuse':
         return { reply: refuse(admission.reason) };
       case 'ask':
-        return this.ask(forwarded, operation, admission.reason, refuse);
+        return this.ask(forwarded, operation, admission, refuse);
     }
   }
 
@@ -372,7 +379,7 @@ class Enforcer {
   private askInBand(
     request: JSONRPCRequest,
     operation: Operation,
-    reason: string,
+    { reason, question }: Question,
     refuse: Reply,
     capabilities: unknown,
   ): Verdict {
@@ -395,7 +402,7 @@ class Enforcer {
     return {
       reply: resultReply(request.id, {
         resultType: 'input_required',
-        inputRequests: { [APPROVAL_KEY]: approvalRequest(reason) },
+        inputRequests: { [APPROVAL_KEY]: approvalRequest(question) },
         requestState: this.seal.mint(state),
       }),
     };
@@ -408,12 +415,13 @@ class Enforcer {
   private ask(
     request: JSONRPCRequest,
     operation: Operation,
-    reason: string,
+    asked: Question,
     refuse: Reply,
   ): Verdict | Promise<Verdict> {
+    const { reason, question } = asked;
     const modern = modernCapabilities(request.params);
     if (modern !== undefined) {
-      return this.askInBand(request, operation, reason, refuse, modern.capabilities);
+      return this.askInBand(request, operation, asked, refuse, modern.capabilities);
     }
     if (!this.clientCanAsk) {
       const why = 'the client cannot ask the user (no elicitation support)';
@@ -465,7 +473,7 @@ class Enforcer {
           id: questionId,
           method: 'elicitation/create',
           params: {
-            message: approvalQuestion(reason),
+            message: question,
             requestedSchema: { type: 'object', properties: {} },
           },
         },
@@ -474,6 +482,8 @@ class Enforcer {
     });
   }
 }
+
+type Question = Extract<Admission, { kind: 'ask' }>;
 
 function contentKindOf(method: string): ContentKind | undefined {
   if (method.startsWith('resources/')) return 'resources';

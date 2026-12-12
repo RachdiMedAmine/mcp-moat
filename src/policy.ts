@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import picomatch from 'picomatch';
 import type { ContentRule, Label, PinMode, ServerConfig } from './config.js';
+import { compileDestinations, type DestinationReader } from './destinations.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
 
@@ -13,6 +14,8 @@ export interface ServerPolicy {
   checkCall(name: string, args: Record<string, unknown>): CallDecision;
   /** The tool's own labels plus the server's. */
   labelsOf(tool: string): ReadonlySet<Label>;
+  /** How to read where the tool's calls send data, if the config says. */
+  destinationsOf(tool: string): DestinationReader | undefined;
   /** Whether resources or prompts are offered at all, and the labels a read counts as. */
   content(kind: ContentKind): { exposed: boolean; labels: ReadonlySet<Label> };
   allowsSampling: boolean;
@@ -27,7 +30,9 @@ type Matcher = (value: string) => boolean;
 
 export function compilePolicy(server: ServerConfig): ServerPolicy {
   const argMatchers = new Map<string, Map<string, Matcher>>();
+  const destinations = new Map<string, DestinationReader>();
   for (const [tool, rule] of Object.entries(server.tools)) {
+    if (typeof rule === 'object' && rule.to) destinations.set(tool, compileDestinations(rule.to));
     if (typeof rule === 'object' && rule.args) {
       const matchers = new Map<string, Matcher>();
       for (const [arg, patterns] of Object.entries(rule.args)) {
@@ -57,6 +62,7 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
   return {
     exposesTool,
     labelsOf: (tool) => new Set([...server.labels, ...toolLabels(tool)]),
+    destinationsOf: (tool) => destinations.get(tool),
     content: (kind) => content[kind],
     allowsSampling: server.sampling === 'allow',
     untrustedDescriptions: server.descriptions === 'untrusted',

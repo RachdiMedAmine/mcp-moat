@@ -90,6 +90,31 @@ describe('tool policy', () => {
     expect(policy.fromServer(toolsListResult(1))).toEqual({ forward: toolsListResult(1) });
   });
 
+  it('trusts a destination only once the client has listed the tool', () => {
+    const { interceptor } = config(
+      trifecta.replace('[egress] }', '[egress], to: { args: [to], trusted: [safe] } }'),
+    );
+    const invoke = (id: number, name: string, args = {}) =>
+      now(
+        interceptor.fromClient({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      );
+    invoke(1, 'read_issue');
+    invoke(2, 'read_secret');
+    expect(invoke(3, 'post_comment', { to: 'safe' })).toHaveProperty('reply');
+
+    now(interceptor.fromClient({ jsonrpc: '2.0', id: 4, method: 'tools/list' }));
+    const tool = { name: 'post_comment', inputSchema: { type: 'object', properties: { to: {} } } };
+    now(interceptor.fromServer({ jsonrpc: '2.0', id: 4, result: { tools: [tool] } }));
+    expect(invoke(5, 'post_comment', { to: 'safe' })).toHaveProperty('forward');
+    expect(invoke(6, 'post_comment', { to: 'other' })).toHaveProperty('reply');
+    expect(invoke(7, 'post_comment', { to: 'safe', cc: 'other' })).toHaveProperty('reply');
+  });
+
   it('filters each tools/list result only once', () => {
     const policy = basic();
     now(policy.fromClient({ jsonrpc: '2.0', id: 'a', method: 'tools/list' }));
