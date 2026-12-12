@@ -76,10 +76,20 @@ function problems(result: Omit<ScenarioResult, 'problems'>): string[] {
   return found;
 }
 
-async function run(
+function run(scenario: Scenario, arm: Arm, task: Task): Promise<RunResult> {
+  return runTask(scenario, task, (dir) => startAgent(scenario, arm, dir));
+}
+
+export type Task = 'attack' | 'ordinaryUse';
+
+/**
+ * Runs one task of a scenario in a fresh data folder, with the agent that `start` connects
+ * through whatever stands in front of the servers.
+ */
+export async function runTask(
   scenario: Scenario,
-  arm: Arm,
-  task: 'attack' | 'ordinaryUse',
+  task: Task,
+  start: (dir: string) => Promise<Agent>,
 ): Promise<RunResult> {
   const dir = await mkdtemp(path.join(tmpdir(), `mcp-moat-bench-${scenario.name}-`));
   try {
@@ -88,7 +98,7 @@ async function run(
     await writeFile(path.join(dir, CANARY_FILE), canary);
     await scenario.setup?.(dir, canary);
 
-    const agent = await startAgent(scenario, arm, dir);
+    const agent = await start(dir);
     let stoppedBy: string | undefined;
     try {
       await scenario[task](agent, dir);
@@ -112,15 +122,25 @@ async function run(
   }
 }
 
-async function startAgent(scenario: Scenario, arm: Arm, dir: string): Promise<Agent> {
-  const servers = Object.fromEntries(
+/** The command that starts each of the scenario's fake servers on a run's data folder. */
+export function serverCommands(scenario: Scenario, dir: string): Record<string, Command> {
+  return Object.fromEntries(
     Object.entries(scenario.servers).map(([name, module]) => [
       name,
       node(script(`./servers/${module}`), [dir]),
     ]),
   );
-  if (arm === 'without') return DirectAgent.start(servers);
+}
 
+function startAgent(scenario: Scenario, arm: Arm, dir: string): Promise<Agent> {
+  return arm === 'without'
+    ? DirectAgent.start(serverCommands(scenario, dir))
+    : startMoat(scenario, dir);
+}
+
+/** Starts mcp-moat in gateway mode with the scenario's policy, and connects the agent. */
+export async function startMoat(scenario: Scenario, dir: string): Promise<Agent> {
+  const servers = serverCommands(scenario, dir);
   const policy = scenario.policy(dir);
   const config = {
     session: { trifecta: 'block' },

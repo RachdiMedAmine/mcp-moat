@@ -28,6 +28,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "compare": "tsx bench/compare/run.ts",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
