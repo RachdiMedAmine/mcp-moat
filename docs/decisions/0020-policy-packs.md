@@ -71,4 +71,7 @@ Two details came from reading the servers:
 - `npx` pins the server's version, not the versions of what it depends on. The Docker image does
   (ADR 0022).
 - The packs were checked by starting the servers with made-up tokens and no network. Their tools
-  were listed and refused as expected, but not used against real accounts.
+  were listed and refused as expected. The GitHub pack was then tried with a real token on two
+  test repositories: an issue and a private file were read, a comment waited for an answer both
+  times, and a secret was redacted on the way in and refused on the way out. The other GitHub
+  tools, and the Notion pack, have not been used against real accounts.
