@@ -73,9 +73,7 @@ disconnects. There is no reset and nothing is persisted.
   servers in the config.
 - `ask` relies on the client showing the question to a person. A client that auto-accepts
   elicitations turns `ask` into `log`. The proxy cannot tell the difference.
-- Clients on the 2026-07-28 protocol do not send `initialize`, so the proxy does not learn
-  that they support elicitation, and `ask` refuses for them. Asking them would mean answering
-  with an "input required" result and matching the retry, which is left until the SDK this
-  project uses supports that revision (ADR 0006).
+- Clients on the 2026-07-28 protocol have no channel for a server's own requests. ADR 0015
+  asks them with an "input required" result instead.
 - Log lines go to stderr until the audit log exists. They name tools and resources, never
   arguments, which may hold the very data being protected.

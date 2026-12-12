@@ -7,20 +7,8 @@ import { verifyAuditFile } from './audit.js';
  * any chain is broken, and 2 if a path cannot be read.
  */
 export async function runAuditCommand(paths: string[]): Promise<number> {
-  const files: string[] = [];
-  for (const given of paths) {
-    try {
-      if ((await stat(given)).isDirectory()) {
-        const names = (await readdir(given)).filter((name) => name.endsWith('.jsonl')).sort();
-        files.push(...names.map((name) => path.join(given, name)));
-      } else {
-        files.push(given);
-      }
-    } catch (error) {
-      process.stderr.write(`mcp-moat: cannot read ${given}: ${(error as Error).message}\n`);
-      return 2;
-    }
-  }
+  const files = await logFiles(paths);
+  if (files === undefined) return 2;
 
   let broken = 0;
   const lines: string[] = [];
@@ -41,4 +29,26 @@ export async function runAuditCommand(paths: string[]): Promise<number> {
   );
   process.stdout.write(`${lines.join('\n')}\n`);
   return broken > 0 ? 1 : 0;
+}
+
+/**
+ * The log files named, with folders expanded to the logs in them. Reports a path that cannot
+ * be read on stderr and returns undefined.
+ */
+export async function logFiles(paths: string[]): Promise<string[] | undefined> {
+  const files: string[] = [];
+  for (const given of paths) {
+    try {
+      if ((await stat(given)).isDirectory()) {
+        const names = (await readdir(given)).filter((name) => name.endsWith('.jsonl')).sort();
+        files.push(...names.map((name) => path.join(given, name)));
+      } else {
+        files.push(given);
+      }
+    } catch (error) {
+      process.stderr.write(`mcp-moat: cannot read ${given}: ${(error as Error).message}\n`);
+      return undefined;
+    }
+  }
+  return files;
 }

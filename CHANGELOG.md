@@ -28,3 +28,39 @@ All notable changes are listed here. The format follows
 - `mcp-moat bench`: five attacks on fake malicious servers (issue injection, cross-server
   exfiltration, tool poisoning, rug pull, path traversal), each run without and with the
   proxy, with an ordinary task that must keep working.
+
+- Remote servers: a server in the config can have a `url`, reached over Streamable HTTP, with
+  `headers` whose `${NAME}` values come from the environment (ADR 0012).
+- `--listen host:port` serves clients over Streamable HTTP on a loopback address, with a bearer
+  token from `MCP_MOAT_TOKEN`, Host and Origin checks, and one moat session per client
+  session.
+
+- `mcp-moat logs` shows audit log entries oldest first across sessions, verifying each log
+  as it reads it, with filters by session, server, decision, event and time, and `--json`
+  (ADR 0013).
+
+- Secret redaction: known secret formats in what servers send back are replaced with
+  `[redacted:<kind>]`, and egress calls whose arguments carry one are refused, asked about or
+  logged. Custom patterns, per-kind and per-server opt-outs, and counts in the audit log
+  (ADR 0014).
+- `mcp-moat bench` has a sixth scenario, `secret-in-output`.
+
+- `ask` mode works for clients on the 2026-07-28 revision: mcp-moat asks with an
+  `input_required` result whose state is sealed with an HMAC and bound to the call, its
+  arguments and the session. The gateway serves both revisions over stdio (ADR 0015).
+
+- `npm run compare` runs the benchmark's scenarios through five other MCP gateways
+  (agentgateway, ContextForge, MCPProxy, Lasso's and Docker's), each in its own container
+  with no network, built from a pinned release. Results and the reasoning are in
+  docs/benchmark.md and ADR 0016.
+
+### Fixed
+
+- In single-server mode, a refusal sent to a 2026-07-28 client lacked `resultType`, so the
+  client rejected it.
+
+### Changed
+
+- Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`
+  and `@modelcontextprotocol/client` 2.5.0, pinned (ADR 0011). Behaviour is unchanged, except
+  that a stdio line that is not JSON at all is now skipped without a log line.

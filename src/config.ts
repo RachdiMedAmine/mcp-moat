@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { BUILT_IN_KINDS, patternProblem } from './secrets.js';
 
 export const LABELS = ['untrusted', 'private', 'egress'] as const;
 export type Label = (typeof LABELS)[number];
@@ -49,6 +50,10 @@ export type PinMode = (typeof PIN_MODES)[number];
 
 const ServerConfig = z.strictObject({
   command: Command.optional(),
+  /** A remote server, reached over Streamable HTTP, instead of a command. */
+  url: z.url({ protocol: /^https?$/ }).optional(),
+  /** Headers sent to a remote server; `${NAME}` is replaced by that environment variable. */
+  headers: z.record(z.string(), z.string()).default({}),
   unlisted: z.enum(['allow', 'deny']).default('deny'),
   /** Labels that apply to everything the server offers, on top of per-tool labels. */
   labels: Labels.default([]),
@@ -64,6 +69,11 @@ const ServerConfig = z.strictObject({
   sampling: z.enum(['allow', 'deny']).default('deny'),
   /** What happens when a tool differs from its pinned definition (ADR 0009). */
   pinning: z.enum(PIN_MODES).default('block'),
+  /**
+   * `off` exempts the server from secret checks, for one whose job is to hand out secrets the
+   * agent is meant to use (ADR 0014).
+   */
+  redaction: z.enum(['on', 'off']).default('on'),
 });
 
 export const TRIFECTA_MODES = ['block', 'ask', 'log'] as const;
@@ -72,6 +82,46 @@ export type TrifectaMode = (typeof TRIFECTA_MODES)[number];
 const SessionConfig = z.strictObject({
   /** What happens to an egress call once the session has seen untrusted and private data. */
   trifecta: z.enum(TRIFECTA_MODES).default('block'),
+});
+
+export const RESULT_MODES = ['redact', 'log', 'off'] as const;
+export type ResultMode = (typeof RESULT_MODES)[number];
+export const ARGUMENT_MODES = ['block', 'ask', 'log', 'off'] as const;
+export type ArgumentMode = (typeof ARGUMENT_MODES)[number];
+
+const RedactionConfig = z.strictObject({
+  /** Secrets in what servers send back: tool results, resources, prompts, log messages. */
+  results: z.enum(RESULT_MODES).default('redact'),
+  /** Secrets in the arguments of an egress call, on their way out. */
+  arguments: z.enum(ARGUMENT_MODES).default('block'),
+  disable: z.array(z.enum(BUILT_IN_KINDS)).default([]),
+  /** Extra secret formats, by name, as regular expressions. */
+  patterns: z
+    .record(z.string(), z.string().min(1))
+    .default({})
+    // Checked here rather than on the key, where zod would only say "invalid key".
+    .superRefine((patterns, ctx) => {
+      for (const [name, source] of Object.entries(patterns)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'pattern names are lowercase letters, digits and "-"',
+          });
+        }
+        if ((BUILT_IN_KINDS as readonly string[]).includes(name)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'this name is taken by a built-in pattern',
+          });
+        }
+        const problem = patternProblem(source);
+        if (problem !== undefined) {
+          ctx.addIssue({ code: 'custom', path: [name], message: `unusable pattern: ${problem}` });
+        }
+      }
+    }),
 });
 
 // Arguments are written as a digest by default: in full, the audit log would collect every
@@ -87,6 +137,7 @@ const AuditConfig = z.union([
 
 const Config = z.strictObject({
   session: SessionConfig.prefault({}),
+  redaction: RedactionConfig.prefault({}),
   audit: AuditConfig.default({ arguments: 'digest' }),
   /** The pin file, relative to the config; by default `<config name>.pins.json` beside it. */
   pins: z.string().min(1).optional(),
@@ -124,43 +175,94 @@ export async function loadConfig(file: string): Promise<Config> {
   return parseConfig(source, file);
 }
 
+/** Where a server is: a command to start, or a remote URL with the headers to send it. */
+export type Target =
+  | { kind: 'stdio'; command: string[] }
+  | { kind: 'http'; url: URL; headers: Record<string, string> };
+
 /**
- * Picks a server from the config and settles which command runs it. Giving a command both in
- * the file and after "--" is an error rather than a silent override, so it is always clear
- * which binary a policy is attached to.
+ * Picks a server from the config and settles where it is. Giving a command both in the file
+ * and after "--" is an error rather than a silent override, so it is always clear which
+ * binary a policy is attached to.
  */
 export function selectServer(
   config: Config,
   name: string,
   commandFromArgs: string[],
-): { server: ServerConfig; command: string[] } {
+  env: NodeJS.ProcessEnv = process.env,
+): { server: ServerConfig; target: Target } {
   const server = Object.hasOwn(config.servers, name) ? config.servers[name] : undefined;
   if (server === undefined) {
     const known = Object.keys(config.servers).join(', ') || 'none';
     throw new ConfigError(`no server named "${name}" in the config (servers: ${known})`);
   }
-  if (server.command && commandFromArgs.length > 0) {
-    throw new ConfigError(`server "${name}" has a command in the config and one after "--"`);
+  if ((server.command ?? server.url) !== undefined && commandFromArgs.length > 0) {
+    throw new ConfigError(`server "${name}" has a command or URL in the config and one after "--"`);
   }
-  const command = server.command ?? commandFromArgs;
-  if (command.length === 0) {
-    throw new ConfigError(`server "${name}" has no command: add one to the config or after "--"`);
+  if (server.command === undefined && server.url === undefined && commandFromArgs.length > 0) {
+    return { server, target: { kind: 'stdio', command: commandFromArgs } };
   }
-  return { server, command };
+  return { server, target: targetOf(name, server, env) };
 }
 
-/** Every server with its command, for gateway mode, where the config must name them all. */
+/** Every server with where it is, for gateway mode, where the config must name them all. */
 export function allServers(
   config: Config,
-): { name: string; server: ServerConfig; command: string[] }[] {
+  env: NodeJS.ProcessEnv = process.env,
+): { name: string; server: ServerConfig; target: Target }[] {
   const entries = Object.entries(config.servers);
   if (entries.length === 0) throw new ConfigError('the config lists no servers');
-  return entries.map(([name, server]) => {
-    if (!server.command) {
-      throw new ConfigError(
-        `server "${name}" has no command: gateway mode needs one for each server`,
-      );
+  return entries.map(([name, server]) => ({ name, server, target: targetOf(name, server, env) }));
+}
+
+function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): Target {
+  if (server.command !== undefined && server.url !== undefined) {
+    throw new ConfigError(`server "${name}" has both a command and a URL`);
+  }
+  if (server.command !== undefined) {
+    if (Object.keys(server.headers).length > 0) {
+      throw new ConfigError(`server "${name}" has headers but no URL to send them to`);
     }
-    return { name, server, command: server.command };
+    return { kind: 'stdio', command: server.command };
+  }
+  if (server.url === undefined) {
+    throw new ConfigError(`server "${name}" has no command or URL`);
+  }
+  const url = new URL(server.url);
+  // Headers usually carry a token; over plain HTTP anyone on the path could read it.
+  if (url.protocol !== 'https:' && !isLoopback(url.hostname)) {
+    throw new ConfigError(`server "${name}": a remote URL must use https`);
+  }
+  const headers = Object.fromEntries(
+    Object.entries(server.headers).map(([header, value]) => [
+      header,
+      expandVariables(
+        value,
+        (variable) => {
+          throw new ConfigError(
+            `server "${name}": header "${header}" uses \${${variable}}, which is not set`,
+          );
+        },
+        env,
+      ),
+    ]),
+  );
+  return { kind: 'http', url, headers };
+}
+
+function expandVariables(
+  value: string,
+  missing: (variable: string) => never,
+  env: NodeJS.ProcessEnv,
+): string {
+  return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, variable: string) => {
+    const found = env[variable];
+    return found === undefined || found === '' ? missing(variable) : found;
   });
+}
+
+/** Whether a host name means this machine, the only place plain HTTP is accepted. */
+export function isLoopback(hostname: string): boolean {
+  const host = hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase();
+  return host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
 }

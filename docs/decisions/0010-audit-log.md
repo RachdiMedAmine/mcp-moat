@@ -64,4 +64,4 @@ written". If the log cannot be created at startup, mcp-moat does not start.
 - Every forwarded call costs one synchronous write. For a proxy whose calls take
   milliseconds to seconds, that is not measurable.
 - A full disk stops all forwarding until the log can be written again, by design.
-- Viewing and filtering the logs (`mcp-moat logs`) is planned for v0.2.
+- Viewing and filtering the logs is `mcp-moat logs` (ADR 0013).

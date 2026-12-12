@@ -1,41 +1,39 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.js';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { UriTemplate } from '@modelcontextprotocol/sdk/shared/uriTemplate.js';
+import { Client } from '@modelcontextprotocol/client';
 import {
-  CallToolRequestSchema,
-  CallToolResultSchema,
-  CreateMessageRequestSchema,
-  CreateMessageResultSchema,
-  CreateMessageResultWithToolsSchema,
-  ElicitRequestSchema,
-  ElicitResultSchema,
-  ErrorCode,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-  ListResourcesRequestSchema,
-  ListResourceTemplatesRequestSchema,
-  ListRootsRequestSchema,
-  ListToolsRequestSchema,
-  LoggingMessageNotificationSchema,
-  McpError,
-  PromptListChangedNotificationSchema,
-  ReadResourceRequestSchema,
-  ResourceListChangedNotificationSchema,
-  ResourceUpdatedNotificationSchema,
-  SubscribeRequestSchema,
-  ToolListChangedNotificationSchema,
-  UnsubscribeRequestSchema,
+  inputRequired,
+  ProtocolError,
+  ProtocolErrorCode,
+  Server,
+  SUPPORTED_PROTOCOL_VERSIONS,
+  UriTemplate,
   type ClientCapabilities,
+  type InputRequiredResult,
+  type RequestOptions,
   type ServerCapabilities,
-  type ServerNotification,
-} from '@modelcontextprotocol/sdk/types.js';
-import type { Audit } from './audit.js';
+  type ServerContext,
+  type Transport,
+} from '@modelcontextprotocol/server';
 import type { PinGate } from './pins.js';
+import type { Redactor } from './redactor.js';
+import {
+  APPROVAL_KEY,
+  approvalAnswer,
+  approvalRequest,
+  ApprovalSeal,
+  carriesApproval,
+  sameCall,
+} from './approvals.js';
+import { digestOf, type Audit } from './audit.js';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import type { ContentKind, ServerPolicy } from './policy.js';
-import { BLOCKED_ERROR_CODE, blockedText, blockedToolResult, canElicitForm } from './refusals.js';
-import { approvalQuestion, call, type Guard, type Operation } from './session.js';
+import {
+  BLOCKED_ERROR_CODE,
+  blockedText,
+  blockedToolResult,
+  canElicitForm,
+  isRecord,
+} from './refusals.js';
+import { call, type Guard, type Operation } from './session.js';
 
 export interface GatewayServer {
   name: string;
@@ -53,6 +51,15 @@ export interface GatewayOptions {
   version: string;
   /** Facing the MCP client. */
   upstream: Transport;
+  /** Called once the gateway is listening to its client. */
+  ready?: () => void;
+  /** Takes secrets out of results; without one, results pass as they are. */
+  redactor?: Redactor | undefined;
+  /**
+   * `both` serves clients of the 2026-07-28 revision as well as earlier ones, which the SDK
+   * can do over stdio. `legacy` is for the 2025-era HTTP sessions of `--listen` (ADR 0015).
+   */
+  eras?: 'both' | 'legacy';
 }
 
 /** Tools and prompts are exposed as "<server>__<name>"; server names cannot contain "_". */
@@ -66,12 +73,6 @@ interface Downstream extends GatewayServer {
   client: Client;
   alive: boolean;
   templates: UriTemplate[] | undefined;
-}
-
-interface HandlerExtra {
-  signal: AbortSignal;
-  _meta?: { progressToken?: string | number | undefined } | undefined;
-  sendNotification: (notification: ServerNotification) => Promise<void>;
 }
 
 /**
@@ -90,6 +91,9 @@ export async function runGateway({
   log,
   version,
   upstream: upstreamTransport,
+  ready: listening,
+  redactor,
+  eras = 'legacy',
 }: GatewayOptions): Promise<void> {
   const exposes = (kind: ContentKind) => servers.some((s) => s.policy.content(kind).exposed);
   const capabilities: ServerCapabilities = { tools: { listChanged: true }, logging: {} };
@@ -98,7 +102,15 @@ export async function runGateway({
   // The SDK steers servers towards McpServer, which owns the tool registry. A gateway lists
   // and routes tools that live elsewhere, so it needs the low-level Server's raw handlers.
   // eslint-disable-next-line @typescript-eslint/no-deprecated
-  const upstream = new Server({ name: 'mcp-moat', version }, { capabilities });
+  const upstream = new Server(
+    { name: 'mcp-moat', version },
+    { capabilities, supportedProtocolVersions: ['2026-07-28', ...SUPPORTED_PROTOCOL_VERSIONS] },
+  );
+  /** Seals the state of the questions mcp-moat asks as `input_required` results. */
+  const seal = new ApprovalSeal();
+  // Set by the first request of a 2026-07-28 client. That revision has no push channel: what
+  // servers send on their own (log messages, questions) cannot be passed on.
+  let modern = false;
 
   const notify = (sending: Promise<void>) => {
     sending.catch((error: unknown) => {
@@ -112,16 +124,30 @@ export async function runGateway({
   const live = () => [...downstream.values()].filter((d) => d.alive);
 
   // Servers start once the client has said what it supports, so each can be offered the same
-  // capabilities (elicitation, roots, sampling where allowed).
-  let markReady!: () => void;
-  const ready = new Promise<void>((resolve) => (markReady = resolve));
-  let connecting: Promise<void> = Promise.resolve();
+  // capabilities (elicitation, roots, sampling where allowed). A 2025 client says so in
+  // initialize. A 2026-07-28 client has no handshake, and nothing can be relayed to it
+  // unasked, so its servers start at its first request and are offered nothing.
+  let connecting: Promise<void> | undefined;
+  const startServers = (host: ClientCapabilities) => (connecting ??= connectAll(host));
+  let markInitialized!: () => void;
+  const initialized = new Promise<void>((resolve) => (markInitialized = resolve));
   upstream.oninitialized = () => {
-    connecting = connectAll().then(markReady);
+    markInitialized();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- 2025 handshake
+    void startServers(upstream.getClientCapabilities() ?? {});
   };
+  async function started(ctx: ServerContext) {
+    if (ctx.mcpReq.envelope !== undefined) {
+      modern = true;
+      return startServers({});
+    }
+    await initialized;
+    return connecting;
+  }
 
-  async function connectAll() {
-    const host = upstream.getClientCapabilities() ?? {};
+  // The 2025 revision's capabilities, roots and logging use APIs v2 marks deprecated, because
+  // 2026-07-28 replaces them; the gateway uses them only for 2025 clients.
+  async function connectAll(host: ClientCapabilities) {
     await Promise.all(
       servers.map(async (server) => {
         const offered = offeredCapabilities(host, server.policy);
@@ -142,58 +168,60 @@ export async function runGateway({
 
   /** Relays what a server sends on its own: requests for the user, and notifications. */
   function wire({ name, client, policy }: Downstream, offered: ClientCapabilities) {
-    const relayed = (extra: { signal: AbortSignal }): RequestOptions => ({
-      signal: extra.signal,
+    const relayed = (ctx: { mcpReq: { signal: AbortSignal } }): RequestOptions => ({
+      signal: ctx.mcpReq.signal,
       timeout: NO_TIMEOUT,
     });
     if (offered.elicitation) {
-      client.setRequestHandler(ElicitRequestSchema, (request, extra) =>
+      client.setRequestHandler('elicitation/create', (request, ctx) =>
         upstream.request(
           {
             method: 'elicitation/create',
             // The user only sees mcp-moat as the server, so say which one is asking.
             params: { ...request.params, message: `${name}: ${request.params.message}` },
           },
-          ElicitResultSchema,
-          relayed(extra),
+          relayed(ctx),
         ),
       );
     }
     if (offered.sampling) {
-      client.setRequestHandler(CreateMessageRequestSchema, (request, extra) =>
+      client.setRequestHandler('sampling/createMessage', (request, ctx) =>
         upstream.request(
           { method: 'sampling/createMessage', params: request.params },
-          request.params.tools ? CreateMessageResultWithToolsSchema : CreateMessageResultSchema,
-          relayed(extra),
+          relayed(ctx),
         ),
       );
     }
     if (offered.roots) {
-      client.setRequestHandler(ListRootsRequestSchema, (request, extra) =>
-        upstream.listRoots(request.params, relayed(extra)),
+      client.setRequestHandler('roots/list', (request, ctx) =>
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 2025 only, see connectAll
+        upstream.listRoots(request.params, relayed(ctx)),
       );
     }
-    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+    client.setNotificationHandler('notifications/tools/list_changed', () => {
       notify(upstream.sendToolListChanged());
     });
     if (policy.content('prompts').exposed) {
-      client.setNotificationHandler(PromptListChangedNotificationSchema, () => {
+      client.setNotificationHandler('notifications/prompts/list_changed', () => {
         notify(upstream.sendPromptListChanged());
       });
     }
     if (policy.content('resources').exposed) {
-      client.setNotificationHandler(ResourceListChangedNotificationSchema, () => {
+      client.setNotificationHandler('notifications/resources/list_changed', () => {
         notify(upstream.sendResourceListChanged());
       });
-      client.setNotificationHandler(ResourceUpdatedNotificationSchema, (notification) => {
+      client.setNotificationHandler('notifications/resources/updated', (notification) => {
         notify(upstream.sendResourceUpdated(notification.params));
       });
     }
-    client.setNotificationHandler(LoggingMessageNotificationSchema, (notification) => {
+    client.setNotificationHandler('notifications/message', (notification) => {
+      if (modern) return;
       const { logger } = notification.params;
+      const params = secretsOut(name, 'log message', notification.params);
       notify(
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- 2025 only, see connectAll
         upstream.sendLoggingMessage({
-          ...notification.params,
+          ...params,
           logger: logger === undefined ? name : `${name}/${logger}`,
         }),
       );
@@ -210,16 +238,37 @@ export async function runGateway({
     };
   }
 
+  /** A value from a server with its secrets taken out, unless the server is exempt. */
+  function secretsOut<T>(server: string, operation: string, value: T): T {
+    const policy = downstream.get(server)?.policy;
+    if (redactor === undefined || policy?.checksSecrets === false) return value;
+    return redactor.apply(server, operation, value);
+  }
+
+  /** The answer to a forwarded request, with secrets taken out of it, error or not. */
+  async function answered<T>(server: string, operation: string, pending: Promise<T>): Promise<T> {
+    try {
+      return secretsOut(server, operation, await pending);
+    } catch (error) {
+      if (!(error instanceof ProtocolError)) throw error;
+      // An error can carry what the call read as well as a result can.
+      const safe = secretsOut(server, operation, { message: error.message, data: error.data });
+      if (safe.message === error.message && safe.data === error.data) throw error;
+      throw ProtocolError.fromError(error.code, safe.message, safe.data);
+    }
+  }
+
   /** Request options that carry cancellation and progress from the client to a server. */
-  const relayRequest = (extra: HandlerExtra): RequestOptions => {
-    const token = extra._meta?.progressToken;
-    if (token === undefined) return { signal: extra.signal, timeout: NO_TIMEOUT };
+  const relayRequest = (ctx: ServerContext): RequestOptions => {
+    const { signal } = ctx.mcpReq;
+    const token = ctx.mcpReq._meta?.progressToken;
+    if (token === undefined) return { signal, timeout: NO_TIMEOUT };
     return {
-      signal: extra.signal,
+      signal,
       timeout: NO_TIMEOUT,
       onprogress: (progress) => {
         notify(
-          extra.sendNotification({
+          ctx.mcpReq.notify({
             method: 'notifications/progress',
             params: { ...progress, progressToken: token },
           }),
@@ -228,50 +277,73 @@ export async function runGateway({
     };
   };
 
-  /** Applies the session guard, asking the user in ask mode. Returns a reason to refuse. */
-  async function admit(operation: Operation, extra: HandlerExtra): Promise<string | undefined> {
-    const admission = guard.admit(operation);
+  /**
+   * Applies the session guard. Returns a reason to refuse, or the `input_required` result
+   * that asks the user in ask mode, or undefined to forward. A 2025 client gets the question
+   * as an ordinary elicitation request, which the SDK makes of the same result (ADR 0015).
+   */
+  function admit(
+    operation: Operation,
+    ctx: ServerContext,
+  ): string | InputRequiredResult | undefined {
+    const state: unknown = ctx.mcpReq.requestState();
+    const answers = ctx.mcpReq.inputResponses;
+    let admission;
+    if (carriesApproval({ requestState: state, inputResponses: answers })) {
+      const opened = seal.open(state);
+      const problem =
+        'problem' in opened
+          ? opened.problem
+          : sameCall(opened.state, operation.name, operation.args)
+            ? undefined
+            : 'its approval was given for a different call';
+      if (problem !== undefined || 'problem' in opened) {
+        const reason = `the approval could not be used: ${problem ?? 'unknown'}`;
+        log(`blocked: ${reason}`);
+        audit.record(call(operation, { decision: 'refused', by: 'session', reason }));
+        return reason;
+      }
+      admission = guard.admitAnswered(operation, opened.state.reason, approvalAnswer(answers));
+    } else {
+      admission = guard.admit(operation);
+    }
     if (admission.kind === 'forward') return undefined;
     const { reason } = admission;
     if (admission.kind === 'refuse') return reason;
-    if (!canElicitForm(upstream.getClientCapabilities())) {
+    // The SDK types the 2026-07-28 envelope as an empty object; its keys are the wire's.
+    const envelope: unknown = ctx.mcpReq.envelope;
+    const capabilities = modern
+      ? isRecord(envelope)
+        ? envelope['io.modelcontextprotocol/clientCapabilities']
+        : undefined
+      : // eslint-disable-next-line @typescript-eslint/no-deprecated -- 2025 handshake
+        upstream.getClientCapabilities();
+    if (!canElicitForm(capabilities)) {
       const why = 'the client cannot ask the user (no elicitation support)';
       guard.declined(operation, reason, why);
       return `${reason}; ${why}`;
     }
-    try {
-      const answer = await upstream.request(
-        {
-          method: 'elicitation/create',
-          params: {
-            message: approvalQuestion(reason),
-            requestedSchema: { type: 'object', properties: {} },
-          },
-        },
-        ElicitResultSchema,
-        { signal: extra.signal, timeout: NO_TIMEOUT },
-      );
-      if (answer.action === 'accept') return guard.approved(operation, reason);
-      guard.declined(operation, reason, 'declined by the user');
-      return `${reason}; declined by the user`;
-    } catch (error) {
-      if (extra.signal.aborted) {
-        guard.declined(operation, reason, 'the call was cancelled');
-        throw error;
-      }
-      const why = `the user could not be asked (${messageOf(error)})`;
-      guard.declined(operation, reason, why);
-      return `${reason}; ${why}`;
-    }
+    return inputRequired({
+      inputRequests: { [APPROVAL_KEY]: approvalRequest(reason) },
+      requestState: seal.mint({
+        operation: operation.name,
+        args: digestOf(operation.args ?? {}),
+        reason,
+      }),
+    });
   }
 
   /** Finds the server behind a "<server>__<name>" tool or prompt name. */
   function route(qualified: string, what: string): { entry: Downstream; name: string } {
     const at = qualified.indexOf(SEPARATOR);
     const entry = at > 0 ? downstream.get(qualified.slice(0, at)) : undefined;
-    if (!entry) throw new McpError(ErrorCode.InvalidParams, `Unknown ${what}: ${qualified}`);
+    if (!entry)
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown ${what}: ${qualified}`);
     if (!entry.alive) {
-      throw new McpError(ErrorCode.InvalidParams, `Server "${entry.name}" is not running`);
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidParams,
+        `Server "${entry.name}" is not running`,
+      );
     }
     return { entry, name: qualified.slice(at + SEPARATOR.length) };
   }
@@ -326,8 +398,8 @@ export async function runGateway({
   const contentOffered = (kind: ContentKind) => (entry: Downstream) =>
     entry.policy.content(kind).exposed && serverOffers(kind)(entry);
 
-  upstream.setRequestHandler(ListToolsRequestSchema, async () => {
-    await ready;
+  upstream.setRequestHandler('tools/list', async (_request, ctx) => {
+    await started(ctx);
     const found = await gather(
       serverOffers('tools'),
       (entry, cursor) => entry.client.listTools({ cursor }, { timeout: NO_TIMEOUT }),
@@ -353,8 +425,8 @@ export async function runGateway({
     };
   });
 
-  upstream.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
-    await ready;
+  upstream.setRequestHandler('tools/call', async (request, ctx) => {
+    await started(ctx);
     const { entry, name } = route(request.params.name, 'tool');
     const args = request.params.arguments ?? {};
     const operation = {
@@ -375,18 +447,22 @@ export async function runGateway({
       audit.record(call(operation, { decision: 'refused', ...refused }));
       return blockedToolResult(refused.reason);
     }
-    const refusal = await admit(operation, extra);
-    if (refusal !== undefined) return blockedToolResult(refusal);
-    return entry.client.request(
-      { method: 'tools/call', params: forwardedParams(request.params, { name }) },
-      CallToolResultSchema,
-      relayRequest(extra),
+    const refusal = admit(operation, ctx);
+    if (typeof refusal === 'string') return blockedToolResult(refusal);
+    if (refusal !== undefined) return refusal;
+    return answered(
+      entry.name,
+      request.params.name,
+      entry.client.request(
+        { method: 'tools/call', params: forwardedParams(request.params, { name }) },
+        relayRequest(ctx),
+      ),
     );
   });
 
   if (capabilities.prompts) {
-    upstream.setRequestHandler(ListPromptsRequestSchema, async () => {
-      await ready;
+    upstream.setRequestHandler('prompts/list', async (_request, ctx) => {
+      await started(ctx);
       const found = await gather(
         contentOffered('prompts'),
         (entry, cursor) => entry.client.listPrompts({ cursor }, { timeout: NO_TIMEOUT }),
@@ -401,20 +477,28 @@ export async function runGateway({
       };
     });
 
-    upstream.setRequestHandler(GetPromptRequestSchema, async (request, extra) => {
-      await ready;
+    upstream.setRequestHandler('prompts/get', async (request, ctx) => {
+      await started(ctx);
       const { entry, name } = route(request.params.name, 'prompt');
       const { exposed, labels } = entry.policy.content('prompts');
-      if (!exposed) throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${name}`);
+      if (!exposed)
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown prompt: ${name}`);
       const operation = {
         name: `prompt ${request.params.name}`,
         labels,
         server: entry.name,
         args: request.params.arguments,
       };
-      const refusal = await admit(operation, extra);
-      if (refusal !== undefined) throw new McpError(BLOCKED_ERROR_CODE, blockedText(refusal));
-      return entry.client.getPrompt(forwardedParams(request.params, { name }), relayRequest(extra));
+      const refusal = admit(operation, ctx);
+      if (typeof refusal === 'string') {
+        throw new ProtocolError(BLOCKED_ERROR_CODE, blockedText(refusal));
+      }
+      if (refusal !== undefined) return refusal;
+      return answered(
+        entry.name,
+        operation.name,
+        entry.client.getPrompt(forwardedParams(request.params, { name }), relayRequest(ctx)),
+      );
     });
   }
 
@@ -464,62 +548,93 @@ export async function runGateway({
         candidates = owners(uri);
       }
       const [only, ...others] = candidates;
-      if (!only) throw new McpError(ErrorCode.InvalidParams, `No server offers ${uri}`);
+      if (!only)
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No server offers ${uri}`);
       if (others.length > 0) {
         const names = candidates.map((c) => c.name).join(', ');
-        throw new McpError(ErrorCode.InvalidParams, `Several servers offer ${uri}: ${names}`);
+        throw new ProtocolError(
+          ProtocolErrorCode.InvalidParams,
+          `Several servers offer ${uri}: ${names}`,
+        );
       }
       return only;
     };
 
-    upstream.setRequestHandler(ListResourcesRequestSchema, async () => {
-      await ready;
+    upstream.setRequestHandler('resources/list', async (_request, ctx) => {
+      await started(ctx);
       const found = await listResources();
       described(found);
       return { resources: found.map(({ item }) => item) };
     });
 
-    upstream.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
-      await ready;
+    upstream.setRequestHandler('resources/templates/list', async (_request, ctx) => {
+      await started(ctx);
       const found = await listTemplates();
       described(found);
       return { resourceTemplates: found.map(({ item }) => item) };
     });
 
-    upstream.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {
-      await ready;
+    upstream.setRequestHandler('resources/read', async (request, ctx) => {
+      await started(ctx);
       const entry = await ownerOf(request.params.uri);
       const { labels } = entry.policy.content('resources');
       const operation = { name: `resource ${request.params.uri}`, labels, server: entry.name };
-      const refusal = await admit(operation, extra);
-      if (refusal !== undefined) throw new McpError(BLOCKED_ERROR_CODE, blockedText(refusal));
-      return entry.client.readResource(forwardedParams(request.params, {}), relayRequest(extra));
+      const refusal = admit(operation, ctx);
+      if (typeof refusal === 'string') {
+        throw new ProtocolError(BLOCKED_ERROR_CODE, blockedText(refusal));
+      }
+      if (refusal !== undefined) return refusal;
+      return answered(
+        entry.name,
+        operation.name,
+        entry.client.readResource(forwardedParams(request.params, {}), relayRequest(ctx)),
+      );
     });
 
-    upstream.setRequestHandler(SubscribeRequestSchema, async (request, extra) => {
-      await ready;
+    upstream.setRequestHandler('resources/subscribe', async (request, ctx) => {
+      await started(ctx);
       const entry = await ownerOf(request.params.uri);
-      return entry.client.subscribeResource(request.params, relayRequest(extra));
+      return entry.client.subscribeResource(request.params, relayRequest(ctx));
     });
 
-    upstream.setRequestHandler(UnsubscribeRequestSchema, async (request, extra) => {
-      await ready;
+    upstream.setRequestHandler('resources/unsubscribe', async (request, ctx) => {
+      await started(ctx);
       const entry = await ownerOf(request.params.uri);
-      return entry.client.unsubscribeResource(request.params, relayRequest(extra));
+      return entry.client.unsubscribeResource(request.params, relayRequest(ctx));
     });
   }
 
   let resolveDone!: () => void;
   const done = new Promise<void>((resolve) => (resolveDone = resolve));
-  upstream.onclose = () => {
+  const finish = () => {
+    if (stopping) return;
     stopping = true;
-    void connecting
+    void (connecting ?? Promise.resolve())
       .then(() => Promise.allSettled([...downstream.values()].map((d) => d.client.close())))
       .then(() => {
         resolveDone();
       });
   };
-  await upstream.connect(upstreamTransport);
+  upstream.onclose = finish;
+  if (eras === 'both') {
+    // The SDK reads the opening exchange to settle which revision the client speaks.
+    serveStdio(() => upstream, {
+      transport: upstreamTransport,
+      onerror: (error) => {
+        log(`client side: ${error.message}`);
+      },
+    });
+    // The SDK closes the gateway's server when the client goes, but only once the client has
+    // said something; one that leaves without a word must end the session too.
+    const sdkClose = upstreamTransport.onclose;
+    upstreamTransport.onclose = () => {
+      sdkClose?.();
+      finish();
+    };
+  } else {
+    await upstream.connect(upstreamTransport);
+  }
+  listening?.();
   return done;
 }
 

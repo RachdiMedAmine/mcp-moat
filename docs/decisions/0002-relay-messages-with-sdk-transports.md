@@ -59,6 +59,6 @@ Work at level 2, using the SDK's `StdioServerTransport` (towards the client) and
   `server`, `client`). The JSON-RPC envelope is unchanged, so relaying works across versions,
   but features that depend on protocol semantics (elicitation in particular, which 2026-07-28
   moves into "input required" tool results) need to be designed against both. ADR 0006
-  records the decision to stay on 1.x for now.
+  recorded the decision to stay on 1.x; ADR 0011 moved to the v2 packages.
 - Gateway mode (ADR 0005) deliberately works at level 3, because one session across several
   servers needs one endpoint in front of all of them. The single-server relay stays at level 2.

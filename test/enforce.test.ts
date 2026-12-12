@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
+import type { JSONRPCMessage } from '@modelcontextprotocol/client';
 import { parseConfig, type TrifectaMode } from '../src/config.js';
 import { noAudit } from '../src/audit.js';
 import { enforcer } from '../src/enforce.js';
 import { PinGate, PinStore } from '../src/pins.js';
 import { compilePolicy } from '../src/policy.js';
 import { runProxy, type Interceptor, type Side, type Verdict } from '../src/proxy.js';
+import { Redactor } from '../src/redactor.js';
+import { compileScanner } from '../src/secrets.js';
 import { Guard } from '../src/session.js';
 
 const config = (yaml: string, mode: TrifectaMode = 'block') => {
@@ -416,5 +418,87 @@ describe('runProxy', () => {
     expect(h.reachedClient).toMatchObject([{ id: 2, error: { code: -32603 } }]);
     await h.clientEnd.close();
     await h.done;
+  });
+});
+
+describe('secrets in what the server sends back', () => {
+  const token = `ghp_${'aB3'.repeat(12)}`;
+  const setup = (redaction = 'on', results = 'redact') => {
+    const yaml = `
+redaction: { results: ${results} }
+servers:
+  s:
+    redaction: ${redaction}
+    tools: { read: allow }
+`;
+    const parsed = parseConfig(yaml);
+    const server = parsed.servers.s;
+    if (!server) throw new Error('fixture config has no server "s"');
+    const lines: string[] = [];
+    const log = (line: string) => lines.push(line);
+    const interceptor = enforcer({
+      server: 's',
+      policy: compilePolicy(server),
+      guard: new Guard('block', log, noAudit),
+      pins: new PinGate(PinStore.inMemory(), log, noAudit),
+      audit: noAudit,
+      log,
+      redactor: new Redactor(
+        parsed.redaction.results,
+        compileScanner(parsed.redaction),
+        noAudit,
+        log,
+      ),
+    })({ send: () => undefined });
+    now(interceptor.fromClient(call(1, 'read')));
+    return { interceptor, lines };
+  };
+  const result = (text: string): JSONRPCMessage => ({
+    jsonrpc: '2.0',
+    id: 1,
+    result: { content: [{ type: 'text', text }] },
+  });
+  const forwarded = (verdict: Verdict) => JSON.stringify(verdict);
+
+  it('redacts a call result, and logs the kind without the value', () => {
+    const { interceptor, lines } = setup();
+    const out = forwarded(now(interceptor.fromServer(result(`token ${token}`))));
+    expect(out).toContain('token [redacted:github-token]');
+    expect(out).not.toContain(token);
+    expect(lines).toEqual(['redacted 1 github-token from read']);
+  });
+
+  it('redacts an error answer and a log message from the server', () => {
+    const { interceptor } = setup();
+    const error = now(
+      interceptor.fromServer({
+        jsonrpc: '2.0',
+        id: 1,
+        error: { code: -32603, message: `cannot open /keys/${token}` },
+      }),
+    );
+    expect(forwarded(error)).not.toContain(token);
+    const note = now(
+      interceptor.fromServer({
+        jsonrpc: '2.0',
+        method: 'notifications/message',
+        params: { level: 'info', data: { env: { GITHUB_TOKEN: token } } },
+      }),
+    );
+    expect(forwarded(note)).toContain('[redacted:github-token]');
+  });
+
+  it('only checks answers to calls it forwarded, once each', () => {
+    const { interceptor } = setup();
+    now(interceptor.fromServer(result('first')));
+    // The same id again is not a call result any more (ids can be reused after an answer).
+    expect(forwarded(now(interceptor.fromServer(result(token))))).toContain(token);
+  });
+
+  it('leaves results alone for an exempt server and in log mode', () => {
+    expect(forwarded(now(setup('off').interceptor.fromServer(result(token))))).toContain(token);
+    const logged = setup('on', 'log');
+    expect(forwarded(now(logged.interceptor.fromServer(result(token))))).toContain(token);
+    expect(logged.lines.join()).toMatch(/found 1 github-token in read; not redacted/);
   });
 });

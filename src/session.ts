@@ -1,5 +1,6 @@
 import type { Audit, AuditEvent } from './audit.js';
-import type { Label, TrifectaMode } from './config.js';
+import type { ArgumentMode, Label, TrifectaMode } from './config.js';
+import { describeFindings, type SecretScanner } from './secrets.js';
 
 /** One call that brings data in or sends it out: a tool call, a resource read, a prompt. */
 export interface Operation {
@@ -57,6 +58,21 @@ export class Session {
 export type Admission =
   { kind: 'forward' } | { kind: 'refuse'; reason: string } | { kind: 'ask'; reason: string };
 
+/** How secrets in the arguments of egress calls are handled (ADR 0014). */
+export interface SecretRule {
+  mode: ArgumentMode;
+  scanner: SecretScanner;
+  /** Servers with `redaction: off`. */
+  exempt: ReadonlySet<string>;
+}
+
+/** One reason to stop a call, and the mode that says what to do about it. */
+interface Concern {
+  by: 'session' | 'secrets';
+  mode: TrifectaMode;
+  reason: string;
+}
+
 /**
  * Applies the configured trifecta mode to a session. The caller forwards, refuses or asks the
  * user as told, and reports the user's answer back with `approved` or `declined`. Every
@@ -69,26 +85,102 @@ export class Guard {
     private readonly mode: TrifectaMode,
     private readonly log: (line: string) => void,
     private readonly audit: Audit,
+    private readonly secrets?: SecretRule,
   ) {}
 
+  /**
+   * Judges an operation on the session (the trifecta) and on the secrets in its arguments.
+   * When both object, the stricter mode wins (block, then ask, then log) and the reasons are
+   * given together, so the user decides once, knowing everything.
+   */
   admit(operation: Operation): Admission {
+    const concerns = this.concernsAbout(operation);
+    const [first] = concerns;
+    if (first === undefined) return this.forward(operation, { decision: 'forwarded' });
+
+    const reason = concerns.map((concern) => concern.reason).join('; and ');
+    const blocking = concerns.find((concern) => concern.mode === 'block');
+    if (blocking) {
+      this.log(`${heading(blocking)} block: ${reason}`);
+      this.audit.record(call(operation, { decision: 'refused', by: blocking.by, reason }));
+      return { kind: 'refuse', reason };
+    }
+    if (concerns.some((concern) => concern.mode === 'ask')) {
+      this.audit.record(call(operation, { decision: 'asked', reason }));
+      return { kind: 'ask', reason };
+    }
+    this.log(`${heading(first)} log: ${reason}; allowed because the mode is "log"`);
+    return this.forward(operation, { decision: 'forwarded', by: first.by, reason });
+  }
+
+  /**
+   * Judges a call the user has answered in an earlier round (an `input_required` retry). The
+   * session may have moved on since the question was put: the answer counts only if the call
+   * would still be asked about for the same reason. Otherwise it is judged afresh, which can
+   * mean asking again.
+   */
+  admitAnswered(operation: Operation, asked: string, answer: 'accept' | 'decline'): Admission {
+    const concerns = this.concernsAbout(operation);
+    const reason = concerns.map((concern) => concern.reason).join('; and ');
+    const asksTheSame =
+      reason === asked &&
+      concerns.every((concern) => concern.mode === 'ask' || concern.mode === 'log');
+    if (!asksTheSame) return this.admit(operation);
+    if (answer === 'decline') {
+      this.declined(operation, reason, 'declined by the user');
+      return { kind: 'refuse', reason: `${reason}; declined by the user` };
+    }
+    const unrecorded = this.approved(operation, reason);
+    return unrecorded === undefined ? { kind: 'forward' } : { kind: 'refuse', reason: unrecorded };
+  }
+
+  /**
+   * Judges a further round of a call the user approved, after the server asked for input of
+   * its own. It goes through without a new question while the reason is unchanged.
+   */
+  admitContinued(operation: Operation, approved: string): Admission {
+    const concerns = this.concernsAbout(operation);
+    const reason = concerns.map((concern) => concern.reason).join('; and ');
+    const [first] = concerns;
+    const unchanged =
+      first !== undefined &&
+      reason === approved &&
+      concerns.every((concern) => concern.mode === 'ask' || concern.mode === 'log');
+    if (!unchanged) return this.admit(operation);
+    return this.forward(operation, {
+      decision: 'forwarded',
+      by: first.by,
+      reason: `continues a call the user approved: ${reason}`,
+    });
+  }
+
+  private concernsAbout(operation: Operation): Concern[] {
+    const concerns: Concern[] = [];
     const check = this.session.check(operation);
-    if (!check.trifecta) {
-      return this.forward(operation, { decision: 'forwarded' });
+    if (check.trifecta) {
+      concerns.push({ by: 'session', mode: this.mode, reason: trifectaReason(operation, check) });
     }
-    const reason = trifectaReason(operation, check);
-    switch (this.mode) {
-      case 'block':
-        this.log(`trifecta block: ${reason}`);
-        this.audit.record(call(operation, { decision: 'refused', by: 'session', reason }));
-        return { kind: 'refuse', reason };
-      case 'log':
-        this.log(`trifecta log: ${reason}; allowed because the mode is "log"`);
-        return this.forward(operation, { decision: 'forwarded', by: 'session', reason });
-      case 'ask':
-        this.audit.record(call(operation, { decision: 'asked', reason }));
-        return { kind: 'ask', reason };
+    const secrets = this.secretsIn(operation);
+    if (secrets !== undefined) concerns.push(secrets);
+    return concerns;
+  }
+
+  /** A secret on its way out through an egress call, if there is one. */
+  private secretsIn(operation: Operation): Concern | undefined {
+    const rule = this.secrets;
+    if (rule === undefined || rule.mode === 'off' || rule.exempt.has(operation.server)) {
+      return undefined;
     }
+    if (!operation.labels.has('egress') || operation.args === undefined) return undefined;
+    const found = rule.scanner.find(operation.args);
+    if (found.size === 0) return undefined;
+    return {
+      by: 'secrets',
+      mode: rule.mode,
+      reason:
+        `the arguments of ${operation.name} contain what looks like a secret ` +
+        `(${describeFindings(found)}), and it can send data out`,
+    };
   }
 
   private forward(operation: Operation, outcome: Outcome): Admission {
@@ -124,6 +216,10 @@ export class Guard {
 
 type CallEvent = Extract<AuditEvent, { event: 'call' }>;
 type Outcome = Omit<CallEvent, 'event' | 'server' | 'operation' | 'args'>;
+
+function heading(concern: Concern): string {
+  return concern.by === 'session' ? 'trifecta' : 'secrets';
+}
 
 /** The audit entry for a decision on an operation. */
 export function call(operation: Operation, outcome: Outcome): CallEvent {

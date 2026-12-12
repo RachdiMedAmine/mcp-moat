@@ -46,7 +46,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'echo/notify':
       send({ jsonrpc: '2.0', method: 'notifications/message', params: { level: 'info', data: 1 } });
       break;
-    // Shapes from the 2026-07-28 revision, which the SDK this project uses does not know.
+    // Shapes from the 2026-07-28 revision, written out by hand so tests see the exact wire.
     case 'server/discover':
       send({
         jsonrpc: '2.0',
@@ -78,7 +78,10 @@ createInterface({ input: process.stdin }).on('line', (line) => {
                 },
                 requestState: 'state-1',
               }
-            : { resultType: 'complete', content: [{ type: 'text', text: 'deployed' }] },
+            : {
+                resultType: 'complete',
+                content: [{ type: 'text', text: `deployed with ${JSON.stringify(params)}` }],
+              },
       });
       break;
     case 'echo/exit':

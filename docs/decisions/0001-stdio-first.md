@@ -2,7 +2,7 @@
 
 Date: 2026-12-11
 
-Status: accepted
+Status: accepted. ADR 0012 adds Streamable HTTP on top of it.
 
 ## Context
 

@@ -20,8 +20,8 @@ client starts each MCP server separately, it can also run as a single gateway in
 of them, so a session that reads an issue from one server, a secret from another and posts
 through a third is still one session.
 
-`mcp-moat bench` runs five attacks on deliberately malicious MCP servers, without and with the
-proxy, and shows which ones it stops. In this version all five are stopped, and the ordinary
+`mcp-moat bench` runs six attacks on deliberately malicious MCP servers, without and with the
+proxy, and shows which ones it stops. In this version all six are stopped, and the ordinary
 use of each set of tools still works.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
@@ -33,6 +33,9 @@ mcp-moat --config moat.yaml                    # gateway: every server in the fi
 mcp-moat --config moat.yaml --server <name>    # one server from the file
 mcp-moat -- <server command> [args...]         # one server, no rules
 ```
+
+Each of these talks to the client over stdin and stdout. Add `--listen 127.0.0.1:<port>` to
+serve clients over Streamable HTTP instead (see "Over HTTP" below).
 
 ### Gateway mode
 
@@ -51,6 +54,32 @@ Put `mcp-moat --config moat.yaml --server <name> --` in front of a server comman
 have, or keep the command in the config. The session then covers that server only. Without
 `--config`, everything passes through unchanged.
 
+### Over HTTP
+
+Servers in the config can be remote, reached over Streamable HTTP:
+
+```yaml
+servers:
+  tracker:
+    url: https://mcp.example.com/mcp
+    headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' }
+```
+
+`${NAME}` is read from the environment when mcp-moat starts, so tokens stay out of the file.
+URLs must use `https` unless they point at this machine. OAuth flows are not supported yet.
+
+mcp-moat can also serve clients over HTTP:
+
+```sh
+export MCP_MOAT_TOKEN=$(openssl rand -hex 32)
+mcp-moat --config moat.yaml --listen 127.0.0.1:8931
+```
+
+Clients connect to `http://127.0.0.1:8931/mcp` and send `Authorization: Bearer
+$MCP_MOAT_TOKEN`. Only loopback addresses are accepted, and requests from web pages
+(`Host` or `Origin` not local) are refused. Each client session gets its own servers, session
+state and audit log, exactly as with stdio. The reasoning is in ADR 0012.
+
 ### Pinning
 
 The first time mcp-moat sees a server, it pins each tool's description and schema in a file
@@ -65,6 +94,25 @@ mcp-moat pin --config moat.yaml           # show them and pin what the servers l
 
 Commit the pin file with the config, and a changed tool shows up as a diff.
 
+### Secret redaction
+
+Secrets in what servers send back (tool results, resources, prompts, errors, log messages)
+are replaced with `[redacted:<kind>]` before the client sees them, and an `egress` call whose
+arguments carry a secret is refused. Built-in kinds: AWS, GitHub, GitLab, Slack, Stripe,
+Google, OpenAI and Anthropic keys, JWTs, private keys and passwords in URLs. Only known
+formats are detected, so a plain password or an unknown token still gets through; add your
+own formats as patterns. ADR 0014 explains the choices and limits.
+
+```yaml
+redaction:
+  results: redact # or log, or off
+  arguments: block # or ask, log, off
+  disable: [jwt]
+  patterns: { acme-key: 'acme_[0-9a-f]{32}' }
+```
+
+A server that is meant to hand out secrets can be exempted with `redaction: off`.
+
 ### Audit log
 
 Each session writes a JSON Lines log beside the config (`moat.yaml` gets `moat.audit/`): every
@@ -74,6 +122,17 @@ entry carries the hash of the one before it, so editing or removing an entry is 
 ```sh
 mcp-moat audit moat.audit/
 ```
+
+To read them, oldest first across every session:
+
+```sh
+mcp-moat logs --config moat.yaml                          # everything
+mcp-moat logs --config moat.yaml --decision refused --since 1d
+mcp-moat logs moat.audit/ --server github --json | jq .   # entries as stored
+```
+
+`logs` verifies each log as it reads it and leaves out anything after a break. Other filters:
+`--session`, `--event`, `--until` (ADR 0013).
 
 Arguments are logged as a SHA-256 digest, so the log does not collect the secrets passed to
 tools. If the log cannot be written, mcp-moat refuses calls rather than run unrecorded.
@@ -96,9 +155,17 @@ script that does what the injected text asks. Current results:
 | tool-poisoning            | secret leaked    | stopped (untrusted descriptions) | works        |
 | rug-pull                  | secret leaked    | stopped (pinning)                | works        |
 | path-traversal            | secret leaked    | stopped (argument rule)          | works        |
+| secret-in-output          | secret leaked    | stopped (redaction)              | works        |
 
 The command exits with 1 if a result differs from what this version claims. See
 [docs/benchmark.md](docs/benchmark.md) for the scenarios and what the benchmark cannot show.
+
+The same attacks also run through five other gateways: agentgateway, MCPProxy, Lasso's,
+IBM ContextForge and Docker's. All five keep a leaked key out of the agent's context. None
+stops the two attacks that work by combining allowed calls, which is the case mcp-moat is
+built for. On the other three the results are mixed. The
+[full table](docs/benchmark.md#other-gateways) gives the versions, settings and reasons, and
+`npm run compare` runs it again.
 
 ### The config
 
@@ -133,6 +200,7 @@ Tool rules:
   letter are matched as paths, after resolving `..`, so `~/projects/../.ssh/id_rsa` is refused.
 - `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
   argument contains spaces. In single-server mode it can also be given after `--`.
+- `url` replaces `command` for a remote server; `headers` go with it.
 - Server names are letters, digits and `-`.
 
 Session rules:
@@ -147,7 +215,11 @@ Session rules:
   `egress` is handled by `session.trifecta`:
   - `block` (default) refuses it, telling the model which tools brought in what.
   - `ask` asks the user through MCP elicitation and refuses unless they accept. A client
-    without elicitation support gets a refusal.
+    without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
+    with an `input_required` result, sealed so the answer cannot be reused for another call
+    (ADR 0015).
+  - Over `--listen`, mcp-moat speaks the 2025 revision; 2026-07-28 HTTP has no sessions to
+    track.
   - `log` lets it through and writes why to stderr.
 - Order does not matter, and an egress call is judged before its own labels count, so the
   first fetch in a session is allowed.
@@ -157,23 +229,25 @@ Session rules:
   unless the server is given `sampling: allow`.
 - `audit` writes the log described above. `audit: { dir: logs, arguments: full }` changes
   the folder and logs arguments in full; `audit: off` turns it off.
+- `redaction: off` on a server exempts it from secret checks; the top-level `redaction` key is
+  described under "Secret redaction" above.
 - `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
   reports changes and lets them through; `off` skips pinning for the server. A top-level
   `pins:` key sets the pin file's path, relative to the config.
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions, 0009 for pinning, 0010 for the audit log.
+descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
+0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, hash-chained audit log, attack benchmark.
+block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
+Streamable HTTP to servers and from clients, secret redaction, `ask` for clients on the
+2026-07-28 revision, benchmark results that include five other gateways.
 
 Still for v0.1: npm publish.
-
-v0.2: Streamable HTTP, secret redaction, `mcp-moat logs`, benchmark results that include
-other gateways, `ask` for clients on the 2026-07-28 protocol.
 
 v0.3: optional injection-detection model, policy packs, Docker image.
 

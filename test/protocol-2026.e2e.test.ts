@@ -1,7 +1,6 @@
-// The project uses the 1.x SDK, which implements MCP up to 2025-11-25. These tests check that
-// the single-server proxy still carries 2026-07-28 traffic correctly: it relays messages
-// rather than speaking the protocol itself, so new methods and fields pass, and the policy
-// still applies to them where it should.
+// The single-server proxy relays messages rather than speaking the protocol itself. These
+// tests check that it carries 2026-07-28 traffic correctly at the wire level: new methods and
+// fields pass, the policy still applies where it should, and ask mode asks in band (ADR 0015).
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -119,6 +118,165 @@ describe('2026-07-28 traffic through the policy', () => {
       },
     });
     expect(denied).toMatchObject({ id: 3, result: { isError: true } });
+    session.child.stdin.end();
+    await session.exited;
+  });
+});
+
+describe('ask mode for 2026-07-28 clients in single-server mode', () => {
+  let askPolicy: string;
+  beforeAll(async () => {
+    askPolicy = path.join(dir, 'ask.yaml');
+    await writeFile(
+      askPolicy,
+      `
+session: { trifecta: ask }
+servers:
+  raw:
+    tools:
+      read_issue: { labels: [untrusted] }
+      read_secret: { labels: [private] }
+      deploy: { labels: [egress] }
+`,
+    );
+  });
+
+  type Reply = { id: number; result: Record<string, unknown> };
+  let nextId = 1;
+  const call = async (
+    session: RawSession,
+    name: string,
+    args: object,
+    extra: object = {},
+    meta: object = meta2026,
+  ) =>
+    (await session.request({
+      jsonrpc: '2.0',
+      id: nextId++,
+      method: 'tools/call',
+      params: { name, arguments: args, _meta: meta, ...extra },
+    })) as Reply;
+  const primed = async (meta: object = meta2026) => {
+    const session = new RawSession(['--config', askPolicy, '--server', 'raw'], rawServer);
+    await call(session, 'read_issue', {}, {}, meta);
+    await call(session, 'read_secret', {}, {}, meta);
+    return session;
+  };
+  const accept = { 'mcp-moat.approval': { action: 'accept', content: {} } };
+  const blocked = (reply: Reply) => JSON.stringify(reply.result);
+
+  it("asks in band, then carries the approved call through the server's own round", async () => {
+    const session = await primed();
+    const asked = await call(session, 'deploy', { target: 'prod' });
+    expect(asked.result).toMatchObject({
+      resultType: 'input_required',
+      inputRequests: {
+        'mcp-moat.approval': {
+          method: 'elicitation/create',
+          params: {
+            message: expect.stringMatching(/untrusted content.*Allow this call\?/) as string,
+          },
+        },
+      },
+    });
+    const ours = String(asked.result.requestState);
+    expect(ours).toMatch(/^mcp-moat\.v1\./);
+
+    // Approved: the server gets the call as first sent, and asks its own question.
+    const serverAsks = await call(
+      session,
+      'deploy',
+      { target: 'prod' },
+      {
+        inputResponses: accept,
+        requestState: ours,
+      },
+    );
+    expect(serverAsks.result).toMatchObject({
+      resultType: 'input_required',
+      inputRequests: { confirm: { method: 'elicitation/create' } },
+    });
+    const continued = String(serverAsks.result.requestState);
+    expect(continued).toMatch(/^mcp-moat\.v1\./);
+
+    // The server's round goes through without a new question, with the server's own state.
+    const done = await call(
+      session,
+      'deploy',
+      { target: 'prod' },
+      {
+        inputResponses: { confirm: { action: 'accept', content: {} } },
+        requestState: continued,
+      },
+    );
+    expect(done.result.resultType).toBe('complete');
+    expect(blocked(done)).toContain('\\"requestState\\":\\"state-1\\"');
+    expect(blocked(done)).not.toContain('mcp-moat.approval');
+
+    // A spent approval cannot be replayed.
+    const replay = await call(
+      session,
+      'deploy',
+      { target: 'prod' },
+      {
+        inputResponses: accept,
+        requestState: ours,
+      },
+    );
+    expect(blocked(replay)).toMatch(
+      /Blocked by mcp-moat: the approval could not be used: its approval was already used/,
+    );
+    session.child.stdin.end();
+    await session.exited;
+  });
+
+  it('refuses an approval reused for other arguments, edited, or declined', async () => {
+    const session = await primed();
+    const state = async () =>
+      String((await call(session, 'deploy', { target: 'prod' })).result.requestState);
+
+    const swapped = await call(
+      session,
+      'deploy',
+      { target: 'attacker' },
+      {
+        inputResponses: accept,
+        requestState: await state(),
+      },
+    );
+    expect(blocked(swapped)).toContain('its approval was given for a different call');
+
+    const real = await state();
+    const edited = await call(
+      session,
+      'deploy',
+      { target: 'prod' },
+      {
+        inputResponses: accept,
+        requestState: `${real.slice(0, -4)}AAAA`,
+      },
+    );
+    expect(blocked(edited)).toContain('altered or comes from another session');
+
+    const declined = await call(
+      session,
+      'deploy',
+      { target: 'prod' },
+      {
+        inputResponses: { 'mcp-moat.approval': { action: 'decline' } },
+        requestState: await state(),
+      },
+    );
+    expect(blocked(declined)).toMatch(/declined by the user/);
+    session.child.stdin.end();
+    await session.exited;
+  });
+
+  it('refuses when the client cannot ask the user', async () => {
+    const noElicitation = { ...meta2026, 'io.modelcontextprotocol/clientCapabilities': {} };
+    const session = await primed(noElicitation);
+    const reply = await call(session, 'deploy', {}, {}, noElicitation);
+    expect(blocked(reply)).toContain('the client cannot ask the user (no elicitation support)');
     session.child.stdin.end();
     await session.exited;
   });

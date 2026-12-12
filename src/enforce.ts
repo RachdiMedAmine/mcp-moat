@@ -1,14 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import {
-  ErrorCode,
+  ProtocolErrorCode,
   type JSONRPCMessage,
   type JSONRPCRequest,
   type RequestId,
-} from '@modelcontextprotocol/sdk/types.js';
-import type { Audit } from './audit.js';
+} from '@modelcontextprotocol/server';
+import {
+  APPROVAL_KEY,
+  approvalAnswer,
+  approvalRequest,
+  ApprovalSeal,
+  carriesApproval,
+  modernCapabilities,
+  sameCall,
+  type ApprovalState,
+} from './approvals.js';
+import { digestOf, type Audit } from './audit.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
+import type { Redactor } from './redactor.js';
 import {
   BLOCKED_ERROR_CODE,
   blockedText,
@@ -26,6 +37,8 @@ export interface EnforcerOptions {
   pins: PinGate;
   audit: Audit;
   log: (line: string) => void;
+  /** Takes secrets out of results; without one, results pass as they are. */
+  redactor?: Redactor | undefined;
 }
 
 /**
@@ -43,11 +56,17 @@ class Enforcer {
   // these never mix with requests the server sends.
   private readonly pendingToolLists = new Set<RequestId>();
   private readonly pendingCapabilities = new Set<RequestId>();
+  /** Forwarded calls, reads and prompts whose answers are checked for secrets, by name. */
+  private readonly pendingContent = new Map<RequestId, string>();
   /** Questions mcp-moat put to the user, by the id of the elicitation request. */
   private readonly questions = new Map<string, (answer: JSONRPCMessage) => void>();
   /** Client requests held for the user's answer, with how to abandon each. */
   private readonly held = new Map<RequestId, () => void>();
   private clientCanAsk = false;
+  /** Seals the state of questions put to 2026-07-28 clients as `input_required` results. */
+  private readonly seal = new ApprovalSeal();
+  /** Calls forwarded with the user's approval, whose server may still ask for input. */
+  private readonly approvedCalls = new Map<RequestId, ApprovalState>();
 
   private readonly server: string;
   private readonly policy: ServerPolicy;
@@ -55,9 +74,10 @@ class Enforcer {
   private readonly pins: PinGate;
   private readonly audit: Audit;
   private readonly log: (line: string) => void;
+  private readonly redactor: Redactor | undefined;
 
   constructor(
-    { server, policy, guard, pins, audit, log }: EnforcerOptions,
+    { server, policy, guard, pins, audit, log, redactor }: EnforcerOptions,
     private readonly io: ProxyIO,
   ) {
     this.server = server;
@@ -66,6 +86,13 @@ class Enforcer {
     this.pins = pins;
     this.audit = audit;
     this.log = log;
+    this.redactor = redactor;
+  }
+
+  /** Secrets out of a value from the server, unless the policy exempts it. */
+  private redact<T>(operation: string, value: T): T {
+    if (this.redactor === undefined || !this.policy.checksSecrets) return value;
+    return this.redactor.apply(this.server, operation, value);
   }
 
   fromClient(message: JSONRPCMessage): Verdict | Promise<Verdict> {
@@ -96,7 +123,7 @@ class Enforcer {
       if (message.method === 'sampling/createMessage' && !this.policy.allowsSampling) {
         this.log('blocked: a sampling request from the server');
         return {
-          reply: errorReply(message.id, ErrorCode.MethodNotFound, 'sampling is turned off'),
+          reply: errorReply(message.id, ProtocolErrorCode.MethodNotFound, 'sampling is turned off'),
         };
       }
       return { forward: message };
@@ -104,9 +131,40 @@ class Enforcer {
     if ('method' in message) {
       const kind = contentKindOf(message.method.replace(/^notifications\//, ''));
       if (kind && !this.policy.content(kind).exposed) return { drop: true };
+      if (message.method === 'notifications/message') {
+        return { forward: { ...message, params: this.redact('log message', message.params) } };
+      }
       return { forward: message };
     }
-    if (message.id === undefined || !('result' in message)) return { forward: message };
+    if (message.id === undefined) return { forward: message };
+
+    const content = this.pendingContent.get(message.id);
+    if (content !== undefined) {
+      this.pendingContent.delete(message.id);
+      const approved = this.approvedCalls.get(message.id);
+      this.approvedCalls.delete(message.id);
+      // An error can carry what the call read as well as a result can.
+      if (!('result' in message)) {
+        return { forward: { ...message, error: this.redact(content, message.error) } };
+      }
+      const result = this.redact(content, message.result);
+      if (approved === undefined || result.resultType !== 'input_required') {
+        return { forward: { ...message, result } };
+      }
+      // The server asks for input of its own on a call the user approved. Its state is sealed
+      // inside mcp-moat's, so the client's next round is known to continue that call.
+      const continued: ApprovalState = {
+        operation: approved.operation,
+        args: approved.args,
+        reason: approved.reason,
+        approved: true,
+        ...('requestState' in result ? { inner: { requestState: result.requestState } } : {}),
+      };
+      return {
+        forward: { ...message, result: { ...result, requestState: this.seal.mint(continued) } },
+      };
+    }
+    if (!('result' in message)) return { forward: message };
 
     if (this.pendingToolLists.delete(message.id)) {
       const tools = message.result.tools;
@@ -192,7 +250,7 @@ class Enforcer {
       return {
         reply: errorReply(
           request.id,
-          ErrorCode.MethodNotFound,
+          ProtocolErrorCode.MethodNotFound,
           `${kind} are turned off for this server by mcp-moat policy`,
         ),
       };
@@ -221,7 +279,10 @@ class Enforcer {
     const params = request.params ?? {};
     const { name } = params;
     const args = params.arguments ?? {};
-    const refuse = (reason: string) => resultReply(request.id, blockedToolResult(reason));
+    // A 2026-07-28 client requires every result to say what kind it is.
+    const kind = modernCapabilities(params) === undefined ? {} : { resultType: 'complete' };
+    const refuse = (reason: string) =>
+      resultReply(request.id, { ...blockedToolResult(reason), ...kind });
     const decision =
       typeof name !== 'string'
         ? { allowed: false as const, reason: 'tools/call without a tool name' }
@@ -253,15 +314,91 @@ class Enforcer {
     operation: Operation,
     refuse: Reply,
   ): Verdict | Promise<Verdict> {
-    const admission = this.guard.admit(operation);
+    const track = (verdict: Verdict) => {
+      if ('forward' in verdict) this.pendingContent.set(request.id, operation.name);
+      return verdict;
+    };
+    const verdict = this.admitted(request, operation, refuse);
+    return verdict instanceof Promise ? verdict.then(track) : track(verdict);
+  }
+
+  private admitted(
+    request: JSONRPCRequest,
+    operation: Operation,
+    refuse: Reply,
+  ): Verdict | Promise<Verdict> {
+    const params = request.params ?? {};
+    let admission;
+    let forwarded = request;
+    if (carriesApproval(params)) {
+      // A retry answering mcp-moat's own question (ADR 0015).
+      const opened = this.seal.open(params.requestState);
+      const problem =
+        'problem' in opened
+          ? opened.problem
+          : sameCall(opened.state, operation.name, operation.args)
+            ? undefined
+            : 'its approval was given for a different call';
+      if (problem !== undefined || 'problem' in opened) {
+        const reason = `the approval could not be used: ${problem ?? 'unknown'}`;
+        this.log(`blocked: ${reason}`);
+        this.audit.record(call(operation, { decision: 'refused', by: 'session', reason }));
+        return { reply: refuse(reason) };
+      }
+      const { state } = opened;
+      forwarded = restored(request, state);
+      admission = state.approved
+        ? this.guard.admitContinued(operation, state.reason)
+        : this.guard.admitAnswered(operation, state.reason, approvalAnswer(params.inputResponses));
+      if (admission.kind === 'forward') this.approvedCalls.set(request.id, state);
+    } else {
+      admission = this.guard.admit(operation);
+    }
     switch (admission.kind) {
       case 'forward':
-        return { forward: request };
+        return { forward: forwarded };
       case 'refuse':
         return { reply: refuse(admission.reason) };
       case 'ask':
-        return this.ask(request, operation, admission.reason, refuse);
+        return this.ask(forwarded, operation, admission.reason, refuse);
     }
+  }
+
+  /**
+   * Asks a 2026-07-28 client by answering the call with an `input_required` result. The
+   * client asks the user and retries the call with the answer and the sealed state, which
+   * `admitted` checks. Nothing is held in the meantime.
+   */
+  private askInBand(
+    request: JSONRPCRequest,
+    operation: Operation,
+    reason: string,
+    refuse: Reply,
+    capabilities: unknown,
+  ): Verdict {
+    if (!canElicitForm(capabilities)) {
+      const why = 'the client cannot ask the user (no elicitation support)';
+      this.guard.declined(operation, reason, why);
+      return { reply: refuse(`${reason}; ${why}`) };
+    }
+    const params = request.params ?? {};
+    const inner = {
+      ...('requestState' in params ? { requestState: params.requestState } : {}),
+      ...('inputResponses' in params ? { inputResponses: params.inputResponses } : {}),
+    };
+    const state: ApprovalState = {
+      operation: operation.name,
+      args: digestOf(operation.args ?? {}),
+      reason,
+      ...(Object.keys(inner).length > 0 ? { inner } : {}),
+    };
+    return {
+      reply: resultReply(request.id, {
+        resultType: 'input_required',
+        inputRequests: { [APPROVAL_KEY]: approvalRequest(reason) },
+        requestState: this.seal.mint(state),
+      }),
+    };
   }
 
   /**
@@ -274,6 +411,10 @@ class Enforcer {
     reason: string,
     refuse: Reply,
   ): Verdict | Promise<Verdict> {
+    const modern = modernCapabilities(request.params);
+    if (modern !== undefined) {
+      return this.askInBand(request, operation, reason, refuse, modern.capabilities);
+    }
     if (!this.clientCanAsk) {
       const why = 'the client cannot ask the user (no elicitation support)';
       this.guard.declined(operation, reason, why);
@@ -287,14 +428,18 @@ class Enforcer {
         this.held.delete(request.id);
         this.questions.delete(questionId);
         this.guard.declined(operation, reason, 'the call was cancelled');
-        this.io.send('client', {
-          jsonrpc: '2.0',
-          method: 'notifications/cancelled',
-          params: {
-            requestId: questionId,
-            reason: 'the call waiting for this answer was cancelled',
+        this.io.send(
+          'client',
+          {
+            jsonrpc: '2.0',
+            method: 'notifications/cancelled',
+            params: {
+              requestId: questionId,
+              reason: 'the call waiting for this answer was cancelled',
+            },
           },
-        });
+          request.id,
+        );
         // A cancelled request gets no response.
         resolve({ drop: true });
       });
@@ -312,15 +457,20 @@ class Enforcer {
         this.guard.declined(operation, reason, why);
         resolve({ reply: refuse(`${reason}; ${why}`) });
       });
-      this.io.send('client', {
-        jsonrpc: '2.0',
-        id: questionId,
-        method: 'elicitation/create',
-        params: {
-          message: approvalQuestion(reason),
-          requestedSchema: { type: 'object', properties: {} },
+      // Sent as part of the held call, so over HTTP it arrives on that call's stream.
+      this.io.send(
+        'client',
+        {
+          jsonrpc: '2.0',
+          id: questionId,
+          method: 'elicitation/create',
+          params: {
+            message: approvalQuestion(reason),
+            requestedSchema: { type: 'object', properties: {} },
+          },
         },
-      });
+        request.id,
+      );
     });
   }
 }
@@ -333,6 +483,35 @@ function contentKindOf(method: string): ContentKind | undefined {
 
 function isRequestId(value: unknown): value is RequestId {
   return typeof value === 'string' || typeof value === 'number';
+}
+
+/**
+ * The request as the client first sent it, before mcp-moat's question: mcp-moat's answer and
+ * state are taken out, and a server's own are put back.
+ */
+function restored(request: JSONRPCRequest, state: ApprovalState): JSONRPCRequest {
+  const { inputResponses, ...rest } = request.params ?? {};
+  const params = Object.fromEntries(Object.entries(rest).filter(([key]) => key !== 'requestState'));
+  // The client answers only the latest round, so answers from an earlier server round, held
+  // in the state, are merged back in.
+  const answers = {
+    ...(isRecord(state.inner?.inputResponses) ? state.inner.inputResponses : {}),
+    ...Object.fromEntries(
+      Object.entries(isRecord(inputResponses) ? inputResponses : {}).filter(
+        ([key]) => key !== APPROVAL_KEY,
+      ),
+    ),
+  };
+  return {
+    ...request,
+    params: {
+      ...params,
+      ...(state.inner?.requestState === undefined
+        ? {}
+        : { requestState: state.inner.requestState }),
+      ...(Object.keys(answers).length > 0 ? { inputResponses: answers } : {}),
+    },
+  };
 }
 
 function resultReply(id: RequestId, result: Record<string, unknown>): JSONRPCMessage {

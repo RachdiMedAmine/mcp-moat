@@ -2,8 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { ElicitRequestSchema, type ClientCapabilities } from '@modelcontextprotocol/sdk/types.js';
+import { Client } from '@modelcontextprotocol/client';
+import type { ClientCapabilities } from '@modelcontextprotocol/client';
 import { fixtureServer, gatewayTransport, proxiedTransport } from './helpers.js';
 
 const part = (role: string) => JSON.stringify([...fixtureServer('trifecta-server'), role]);
@@ -64,7 +64,7 @@ async function connect(
   const client = new Client({ name: 'moat-test', version: '0.0.0' }, { capabilities });
   const questions: string[] = [];
   if (capabilities.elicitation) {
-    client.setRequestHandler(ElicitRequestSchema, (request) => {
+    client.setRequestHandler('elicitation/create', (request) => {
       questions.push(request.params.message);
       return { action: answer };
     });
@@ -165,7 +165,6 @@ describe('gateway', () => {
     const progress: number[] = [];
     const result = await session.client.callTool(
       { name: 'issues__slow_count', arguments: {} },
-      undefined,
       { onprogress: (p) => progress.push(p.progress) },
     );
     expect(JSON.stringify(result)).toContain('counted');
