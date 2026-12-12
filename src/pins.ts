@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -114,7 +115,8 @@ export class PinStore {
     const sorted = Object.fromEntries(
       Object.entries(onDisk.servers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     );
-    const temporary = `${this.file}.${String(process.pid)}.tmp`;
+    // Not the process ID: in containers that share the folder it can be the same.
+    const temporary = `${this.file}.${randomUUID()}.tmp`;
     await writeFile(temporary, `${JSON.stringify({ version: 1, servers: sorted }, null, 2)}\n`);
     await rename(temporary, this.file);
     this.changed.clear();
