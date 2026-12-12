@@ -3,8 +3,8 @@
 A local proxy that sits between an MCP client (Claude Desktop, Claude Code, Cursor, any agent)
 and an MCP server, and enforces security rules on the traffic between them.
 
-Status: early development, not yet published. The plan for v0.1 is below; this README only
-describes what works today.
+Status: beta. The config format may still change before 1.0. This README only describes what works
+today.
 
 ## Why another MCP gateway
 
@@ -28,7 +28,10 @@ See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope
 
 ## Quick start
 
+Requires Node 22 or later, or [Docker](#in-docker).
+
 ```sh
+npm install -g mcp-moat@beta
 mcp-moat init --folder ~/projects/site filesystem github
 ```
 
@@ -37,6 +40,9 @@ client. There are packs for `filesystem`, `github`, `notion` and `playwright`. E
 every tool of one version of that server may do, with the reasons, and denies the rest. Read the
 file before you use it, then change what does not fit: it is an ordinary config, described below.
 ADR 0020 explains how the packs were made and checked.
+
+Once your client uses it, try it out: ask the agent to read a file and then to post something
+from it, and mcp-moat asks you first.
 
 ## Usage
 
@@ -95,13 +101,12 @@ state and audit log, exactly as with stdio. The reasoning is in ADR 0012.
 ### In Docker
 
 The image holds mcp-moat and the filesystem, GitHub and Notion servers, at the versions the packs
-were reviewed against. A server in it cannot read your other files or your environment. It is not
-published yet, so build it first:
+were reviewed against, for amd64 and arm64. A server in it cannot read your other files or your
+environment.
 
 ```sh
-docker build -t mcp-moat .
 mkdir moat
-docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" mcp-moat init --folder /work filesystem github
+docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" ghcr.io/rachdimedamine/mcp-moat:beta init --folder /work filesystem github
 ```
 
 `init` prints the client entry to use. It mounts your project and the config read only, drops all
@@ -112,7 +117,7 @@ start if it would lose them.
 To use another server, build an image from this one:
 
 ```dockerfile
-FROM mcp-moat
+FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.1
 USER root
 RUN npm install -g some-mcp-server@1.2.3
 USER node
@@ -181,7 +186,7 @@ tools. If the log cannot be written, mcp-moat refuses calls rather than run unre
 ### Benchmark
 
 ```sh
-npx mcp-moat bench
+npx mcp-moat@beta bench
 ```
 
 Each attack plants a random secret and checks whether it reaches the attacker, first with the
@@ -318,20 +323,16 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases.
 
 ## Roadmap
 
-Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
-Streamable HTTP to servers and from clients, secret redaction, `ask` for clients on the
-2026-07-28 revision, benchmark results that include five other gateways.
+[CHANGELOG.md](CHANGELOG.md) lists what is there. Next:
 
-Publishing to npm waits for a beta.
+- What people who try the beta run into, above all how often `ask` mode asks.
+- OAuth for remote servers.
 
-v0.3, in progress: a replay of AgentDojo's tasks and attacks, trusted destinations, policy packs
-with `mcp-moat init`, and a Docker image are done; a beta comes next. A model that detects
-injections was planned and dropped; ADR 0021 says why.
+A model that detects injections was planned and dropped; ADR 0021 says why.
 
 ## Development
 

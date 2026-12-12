@@ -1,6 +1,8 @@
 // Runs against a built image, named in MOAT_IMAGE:
 //
 //   docker build -t mcp-moat . && MOAT_IMAGE=mcp-moat npx vitest run test/image.e2e.test.ts
+//
+// The image has to be built under the name it will be used by; see the Dockerfile.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -58,9 +60,7 @@ async function init(name: string, packs: string[]): Promise<{ config: string; ar
   return {
     config,
     args: args.map((arg) =>
-      arg === 'mcp-moat'
-        ? image
-        : arg.replace('<config folder>', config).replace('<project folder>', project),
+      arg.replace('<config folder>', config).replace('<project folder>', project),
     ),
   };
 }

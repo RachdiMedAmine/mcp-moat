@@ -73,17 +73,17 @@ export async function renderConfig(
 /** `mcp-moat init`: writes a config from policy packs. Returns the exit code. */
 export async function runInitCommand(
   options: InitOptions,
-  inImage = process.env.MCP_MOAT_IMAGE !== undefined,
+  image = process.env.MCP_MOAT_IMAGE,
 ): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(`mcp-moat: ${message}\n`);
     return 2;
   };
-  const known = inImage ? Object.keys(IMAGE_COMMANDS) : await packNames();
+  const known = image ? Object.keys(IMAGE_COMMANDS) : await packNames();
   const packs = [...new Set(options.packs)];
   const unknown = packs.filter((name) => !known.includes(name));
   if (packs.length === 0 || unknown.length > 0) {
-    const where = inImage ? ' in the image' : '';
+    const where = image ? ' in the image' : '';
     const problem =
       unknown.length > 0 ? `no pack named ${unknown.join(', ')}${where}` : 'name a pack';
     return fail(`${problem}; there is ${known.join(', ')}`);
@@ -100,7 +100,7 @@ export async function runInitCommand(
   const folder = options.folder === undefined ? undefined : path.resolve(options.folder);
   if (folder !== undefined && !(await isFolder(folder))) return fail(`${folder} is not a folder`);
 
-  const source = await renderConfig(packs, folder, inImage);
+  const source = await renderConfig(packs, folder, image !== undefined);
   const configPath = path.resolve(options.configPath);
   try {
     // wx: a config holds decisions someone made, so an existing one is never overwritten.
@@ -110,7 +110,7 @@ export async function runInitCommand(
       ? fail(`${configPath} already exists; choose another name with --config`)
       : fail(`cannot write ${configPath}: ${(error as Error).message}`);
   }
-  process.stdout.write(nextSteps(source, configPath, folder, inImage));
+  process.stdout.write(nextSteps(source, configPath, folder, image));
   return 0;
 }
 
@@ -126,11 +126,11 @@ function nextSteps(
   source: string,
   configPath: string,
   folder: string | undefined,
-  inImage: boolean,
+  image: string | undefined,
 ): string {
   const variables = Object.values(parseConfig(source).servers).flatMap((server) => server.env);
-  const moat = inImage
-    ? { command: 'docker', args: dockerArguments(configPath, folder, variables) }
+  const moat = image
+    ? { command: 'docker', args: dockerArguments(image, configPath, folder, variables) }
     : { command: 'mcp-moat', args: ['--config', configPath] };
   return [
     `Wrote ${configPath}. Read it before you use it: it says what each tool may do.`,
@@ -143,7 +143,7 @@ function nextSteps(
     '',
     JSON.stringify({ mcpServers: { moat } }, null, 2),
     '',
-    ...(inImage
+    ...(image
       ? [
           'Replace <config folder> and <project folder> with the full paths on your machine. On',
           'Linux, add "--user" and "<uid>:<gid>" to the arguments if your user ID is not 1000.',
@@ -158,6 +158,7 @@ function nextSteps(
  * itself is mounted read only on top of its folder, so that a server cannot loosen it.
  */
 function dockerArguments(
+  image: string,
   configPath: string,
   folder: string | undefined,
   variables: string[],
@@ -172,7 +173,7 @@ function dockerArguments(
     ...['-v', `<config folder>/${config}:${configPath}:ro`],
     ...(folder === undefined ? [] : ['-v', `<project folder>:${folder}:ro`]),
     ...variables.flatMap((variable) => ['-e', variable]),
-    'mcp-moat',
+    image,
     ...['--config', configPath],
   ];
 }

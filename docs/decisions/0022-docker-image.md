@@ -64,5 +64,5 @@ reach. On Linux, `--network host` makes it work.
 - With `audit: off`, mounting only the config file is not refused; mcp-moat then says at each
   start that it could not save the pins.
 - On Linux the files in the config folder belong to user 1000 unless `--user` says otherwise.
-- The image is not published yet. That comes with the beta, and has to include the license of
-  the GitHub server, which its own image leaves out.
+- The image includes the licenses of the GitHub server and its dependencies, which the server's
+  own image leaves out.
