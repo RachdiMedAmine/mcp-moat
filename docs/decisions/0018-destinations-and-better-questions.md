@@ -104,7 +104,7 @@ tools:
 - For `owner/repo`, a part that itself holds a `/`.
 - A pattern that starts with `https://` is compared with the parsed URL: scheme, host, port,
   then path. `https://docs.mycompany.com@evil.example/` is on the host `evil.example`. A URL
-  with a user name in it is never trusted.
+  with a user name or a second URL in it is never trusted.
 - A call with an argument that the tool's schema does not declare: it could be one more
   destination.
 - Every call to a tool whose schema lacks an argument named in `args`, which is more likely a

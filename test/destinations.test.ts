@@ -60,6 +60,8 @@ describe('trusted destinations', () => {
     ['a path outside', 'https://corp.example/team/**', 'https://corp.example/team/../public'],
     ['an encoded path', 'https://corp.example/team/**', 'https://corp.example/team/..%2fpublic'],
     ['two URLs in one', 'https://corp.example', 'https://corp.example/ https://evil.example/'],
+    ['two URLs and a comma', 'https://corp.example', 'https://corp.example/,https://evil.example/'],
+    ['a redirect', 'https://corp.example', 'https://corp.example/go?to=https://evil.example/'],
     ['a backslash in a path', 'https://corp.example', 'https://corp.example/\\evil.example'],
     ['a URL that does not parse', 'https://corp.example', 'https://corp.example:99999/'],
     ['a number', '**', 7],

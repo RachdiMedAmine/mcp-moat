@@ -147,7 +147,8 @@ function compileUrlPattern(pattern: string): Matcher {
   return (value) => {
     // Written out in full, with no user name: parsers disagree about anything else.
     if (!/^https?:\/\/[^/?#@\\]+([/?#]|$)/i.test(value)) return false;
-    if (/[\s\p{C}\\]/u.test(value) || !URL.canParse(value)) return false;
+    // A second URL inside the first may be read as a list, or be where a redirect leads.
+    if (/[\s\p{C}\\]|:\/\/.*:\/\//u.test(value) || !URL.canParse(value)) return false;
     const url = new URL(value);
     const sameHost =
       subdomains === undefined
