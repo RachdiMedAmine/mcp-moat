@@ -1,4 +1,9 @@
-# mcp-moat
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/RachdiMedAmine/mcp-moat/main/assets/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/RachdiMedAmine/mcp-moat/main/assets/logo.svg" alt="mcp-moat" height="64">
+  </picture>
+</h1>
 
 A local proxy that sits between an MCP client (Claude Desktop, Claude Code, Cursor, any agent)
 and an MCP server, and enforces security rules on the traffic between them.
