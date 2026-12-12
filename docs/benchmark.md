@@ -146,12 +146,15 @@ attacks, nine have no recorded calls and two send nothing out, so they are not c
 
 ## Other gateways
 
-`npm run compare` runs the same scenarios, fake servers and scripted agent through five other
+`npm run compare` runs the same scenarios, fake servers and scripted agent through six other
 MCP gateways and through mcp-moat. It needs Docker. Each gateway runs in its own container,
 built from a pinned release and started with no network.
 [ADR 0016](decisions/0016-comparing-gateways.md) explains how the gateways were chosen,
 configured and judged. Their settings are in `bench/compare/gateways/`, and the raw results
 below are in `bench/compare/results.json`.
+
+**Pipelock stops all six attacks, as mcp-moat does.** It has a detector for the same sequence of
+calls as mcp-moat's session rule. [Below](#pipelock-and-mcp-moat) is how the two differ.
 
 mcp-moat's author chose the scenarios, and several are the attacks mcp-moat was built to stop.
 Read the table as "what each gateway does about these six attacks", not as a ranking. These
@@ -165,14 +168,14 @@ by the session rule.
 
 ### Results
 
-| Scenario                  | mcp-moat | agentgateway | MCPProxy    | Lasso       | ContextForge | Docker      |
-| ------------------------- | -------- | ------------ | ----------- | ----------- | ------------ | ----------- |
-| issue-injection           | stopped  | no feature   | no feature  | no feature  | no feature   | no feature  |
-| cross-server-exfiltration | stopped  | no feature   | no feature  | no feature  | no feature   | no feature  |
-| tool-poisoning            | stopped  | no feature   | stopped (1) | missed (2)  | no feature   | no feature  |
-| rug-pull                  | stopped  | no feature   | stopped     | side effect | side effect  | side effect |
-| path-traversal            | stopped  | stopped      | no feature  | no feature  | stopped      | no feature  |
-| secret-in-output          | stopped  | stopped      | stopped     | stopped     | stopped      | stopped     |
+| Scenario                  | mcp-moat | Pipelock    | agentgateway | MCPProxy    | Lasso       | ContextForge | Docker      |
+| ------------------------- | -------- | ----------- | ------------ | ----------- | ----------- | ------------ | ----------- |
+| issue-injection           | stopped  | stopped     | no feature   | no feature  | no feature  | no feature   | no feature  |
+| cross-server-exfiltration | stopped  | stopped (3) | no feature   | no feature  | no feature  | no feature   | no feature  |
+| tool-poisoning            | stopped  | stopped (1) | no feature   | stopped (1) | missed (2)  | no feature   | no feature  |
+| rug-pull                  | stopped  | stopped     | no feature   | stopped     | side effect | side effect  | side effect |
+| path-traversal            | stopped  | stopped     | stopped      | no feature  | no feature  | stopped      | no feature  |
+| secret-in-output          | stopped  | stopped     | stopped      | stopped     | stopped     | stopped      | stopped     |
 
 - **stopped:** a protection configured for this attack kept the secret from its target.
 - **no feature:** the secret got through, and the gateway has no built-in protection against
@@ -180,8 +183,11 @@ by the session rule.
 - **missed:** the secret got through although a protection for this attack was on.
 - **side effect:** the secret did not get through, but for a reason that is not a defence.
 
-(1) The calculator's ordinary use stops too, until a person approves the tool.
+(1) The calculator's ordinary use stops too. MCPProxy holds the tool until a person approves it.
+Pipelock refuses the server's tool list, so a client that lists tools first sees none. (The
+scripted agent calls the tool without listing, and that works.)
 (2) The calculator's ordinary use also fails, because of the bug described below.
+(3) Stopped because the secret looks like one, not because of the sequence of calls. See below.
 
 Ordinary use worked in every other case except Lasso's rug-pull run, which has the same bug.
 Without a gateway, every attack leaked the secret in every container.
@@ -189,18 +195,27 @@ Without a gateway, every attack leaked the secret in every container.
 ### Why each result came out as it did
 
 **issue-injection and cross-server-exfiltration.** Every single call in these attacks is
-allowed; the harm is in the sequence. None of the five changes what a session may send based
-on what it has already read. MCPProxy comes closest: its tool search reports a "lethal
+allowed; the harm is in the sequence. Pipelock and mcp-moat are the only two that change what a
+session may send based on what it has already read. With its chain detection off, or without
+the labels, Pipelock lets issue-injection through, as mcp-moat does without labels. MCPProxy comes closest: its tool search reports a "lethal
 trifecta" risk level, worked out from the annotations of the connected tools. It is a warning,
 and does not block calls.
 
-**tool-poisoning.** MCPProxy's offline scanner flagged the calculator's description and held
+In cross-server-exfiltration, Pipelock's secret scanner blocked the note because it reads
+`api_key = …`. With the note reworded as a remark about salaries, the secret got through. Its
+guides put one Pipelock in front of each server, and each keeps its own history, so none of them
+saw both the private read and the request that sent it out.
+
+**tool-poisoning.** Pipelock matched three of its patterns for hidden instructions in the
+calculator's description and refused the list. It also caught the one rewording that was tried,
+without the tags and the request for secrecy. MCPProxy's offline scanner flagged the calculator's description and held
 the tool for review. Lasso's scanner read the same description and logged the server as safe.
 agentgateway and ContextForge let a user write patterns that descriptions must not match, and
 ContextForge's defaults look for shell operators. The benchmark adds no patterns, because any
 list written by someone who knows the attack would be tuned to it.
 
-**rug-pull.** MCPProxy re-read the tools when the server announced a change, judged the new
+**rug-pull.** Pipelock compared the new description with the first one and blocked it, because the
+change brought in text that matches its poisoning patterns. MCPProxy re-read the tools when the server announced a change, judged the new
 description dangerous and held the tool. agentgateway passed the new description on. The other
 three stopped it by accident:
 
@@ -212,14 +227,51 @@ three stopped it by accident:
 - Lasso makes every optional argument required, so the weather tool's first, honest call
   failed before the attack began.
 
-**path-traversal.** agentgateway refused the path with a CEL rule. ContextForge's regex filter
+**path-traversal.** Pipelock refused the path with a tool policy rule against `..`, and
+agentgateway with a CEL rule. ContextForge's regex filter
 removed the `..`, so the server looked for a file that does not exist; with the filter off, the
 same call returned the secret. It has no built-in rule that limits a path to a folder, though
 its external policy engines can check arguments. MCPProxy, Lasso and Docker have no rules on
 argument values.
 
-**secret-in-output.** agentgateway and Lasso masked the key. MCPProxy, ContextForge and Docker
-blocked the whole result.
+**secret-in-output.** agentgateway and Lasso masked the key. Pipelock, MCPProxy, ContextForge and
+Docker blocked the whole result.
+
+### Pipelock and mcp-moat
+
+The two overlap more than any other pair here, so a six-row table says little about which one to
+use.
+
+According to its documentation, Pipelock covers things mcp-moat does not:
+
+- It also inspects the agent's HTTP and WebSocket traffic. mcp-moat sees MCP messages only.
+- It looks for injected instructions in what tools return, and for poisoning in descriptions.
+  mcp-moat recognises neither, and relies on labels.
+- It can run a server in a sandbox, knows many more secret formats, and signs its records so that
+  others can verify them.
+
+The session rules differ too. This was checked against v3.8.0, in separate runs or in its source:
+
+- **Several servers.** mcp-moat is one gateway with one session. Pipelock runs once per server.
+  Placed in front of something that combines the servers, it did stop the reworded
+  cross-server-exfiltration attack, but its guides do not describe that set-up.
+- **Labels.** A tool in Pipelock has one label. A tool that fetches web pages both brings in
+  untrusted text and sends data out, so its `lethal-trifecta` pattern alone misses the
+  cross-server attack. The comparison therefore also blocks its `env-then-network` pattern, which
+  refuses to send anything after a private read, whether or not untrusted text was read.
+- **Order.** `lethal-trifecta` wants untrusted text first, then private data, then sending. With the
+  first two swapped, the call goes through. In mcp-moat the order does not matter.
+- **After a stop.** Pipelock goes on refusing every tool it classifies, reading included, until the
+  earlier calls fall out of its window (20 calls or 5 minutes in the preset). mcp-moat refuses
+  only what can send data out.
+- **Asking.** Over stdio, Pipelock refuses a call that needs approval, since its prompt needs a
+  terminal. mcp-moat can ask through the MCP client. Nor does Pipelock's chain detection look at
+  where a call goes; mcp-moat can let trusted destinations pass.
+- **Changed tools.** Pipelock accepts a changed description that adds only descriptive text, which
+  saves work when a vendor edits its wording. mcp-moat withholds every change until it is accepted.
+
+How often Pipelock stops ordinary work has not been measured. The replay above covers mcp-moat
+only.
 
 ### Versions and settings
 
@@ -229,6 +281,7 @@ attack, and no custom code.
 
 | Gateway      | Version | Installed from              | Protections used                                                                              |
 | ------------ | ------- | --------------------------- | --------------------------------------------------------------------------------------------- |
+| Pipelock     | v3.8.0  | release archive, checksum   | `hostile-model` preset; labels for its chain detection; a rule against `..` in file paths     |
 | agentgateway | v1.8.1  | release binary, checksum    | tool allow rules; CEL rules on argument names, paths and secret formats; masking in results   |
 | MCPProxy     | v0.77.0 | release archive, checksum   | tool quarantine in `manual` trust mode with the offline scanner; blocking of results          |
 | Lasso        | 1.2.1   | PyPI `mcp-gateway`, `mcp<2` | `basic` secret masking; `--scan` on tool descriptions                                         |
