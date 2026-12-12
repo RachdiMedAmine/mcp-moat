@@ -46,6 +46,7 @@ describe('parseConfig', () => {
       prompts: 'deny',
       sampling: 'deny',
       pinning: 'block',
+      redaction: 'on',
     });
     expect(config.session).toEqual({ trifecta: 'block' });
   });
@@ -199,6 +200,53 @@ describe('remote servers', () => {
     );
     expect(() => selectServer(remote('{ url: "https://mcp.example.com" }'), 'r', ['srv'])).toThrow(
       /and one after/,
+    );
+  });
+});
+
+describe('redaction', () => {
+  it('defaults to redacting results and blocking secrets in egress arguments', () => {
+    expect(parseConfig('servers: {}').redaction).toEqual({
+      results: 'redact',
+      arguments: 'block',
+      disable: [],
+      patterns: {},
+    });
+  });
+
+  it('reads modes, disabled kinds and custom patterns', () => {
+    const config = parseConfig(`
+redaction:
+  results: log
+  arguments: ask
+  disable: [jwt]
+  patterns: { acme-key: 'acme_[0-9a-f]{32}' }
+servers: { vault: { redaction: off } }
+`);
+    expect(config.redaction).toEqual({
+      results: 'log',
+      arguments: 'ask',
+      disable: ['jwt'],
+      patterns: { 'acme-key': 'acme_[0-9a-f]{32}' },
+    });
+    expect(config.servers.vault?.redaction).toBe('off');
+  });
+
+  it('refuses unknown kinds, taken names and unusable patterns', () => {
+    expect(() => parseConfig('redaction: { disable: [passwords] }\nservers: {}')).toThrow(
+      ConfigError,
+    );
+    expect(() => parseConfig("redaction: { patterns: { jwt: 'x+' } }\nservers: {}")).toThrow(
+      /taken by a built-in/,
+    );
+    expect(() => parseConfig("redaction: { patterns: { bad: 'x[' } }\nservers: {}")).toThrow(
+      /unusable pattern/,
+    );
+    expect(() => parseConfig("redaction: { patterns: { Bad_Name: 'x+' } }\nservers: {}")).toThrow(
+      /lowercase letters/,
+    );
+    expect(() => parseConfig("redaction: { patterns: { empty: 'x?' } }\nservers: {}")).toThrow(
+      /matches an empty string/,
     );
   });
 });

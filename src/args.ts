@@ -60,8 +60,9 @@ reordered.
 
 logs shows the entries of audit logs, oldest first across sessions, verifying
 each log as it reads it. Filters: --session <id or start of one>, --server
-<name>, --decision <forwarded|refused|asked|approved|declined|withheld|allowed>,
---event <start|call|answer|observed|pinned|pin-change|end>, --since and
+<name>, --decision <forwarded|refused|asked|approved|declined|redacted|logged|
+withheld|allowed>,
+--event <start|call|answer|observed|redacted|pinned|pin-change|end>, --since and
 --until <2026-12-12, 2026-12-12T09:30Z, or a span back from now: 30m, 12h, 7d>.
 With --json it prints the matching entries as stored, one per line. It exits
 with 1 if a log is broken; entries from the break on are not shown.

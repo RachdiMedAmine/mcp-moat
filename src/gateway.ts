@@ -12,6 +12,7 @@ import {
 } from '@modelcontextprotocol/server';
 import type { Audit } from './audit.js';
 import type { PinGate } from './pins.js';
+import type { Redactor } from './redactor.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import { BLOCKED_ERROR_CODE, blockedText, blockedToolResult, canElicitForm } from './refusals.js';
 import { approvalQuestion, call, type Guard, type Operation } from './session.js';
@@ -34,6 +35,8 @@ export interface GatewayOptions {
   upstream: Transport;
   /** Called once the gateway is listening to its client. */
   ready?: () => void;
+  /** Takes secrets out of results; without one, results pass as they are. */
+  redactor?: Redactor | undefined;
 }
 
 /** Tools and prompts are exposed as "<server>__<name>"; server names cannot contain "_". */
@@ -66,6 +69,7 @@ export async function runGateway({
   version,
   upstream: upstreamTransport,
   ready: listening,
+  redactor,
 }: GatewayOptions): Promise<void> {
   const exposes = (kind: ContentKind) => servers.some((s) => s.policy.content(kind).exposed);
   const capabilities: ServerCapabilities = { tools: { listChanged: true }, logging: {} };
@@ -169,10 +173,11 @@ export async function runGateway({
     }
     client.setNotificationHandler('notifications/message', (notification) => {
       const { logger } = notification.params;
+      const params = secretsOut(name, 'log message', notification.params);
       notify(
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- 2025 protocol, see connectAll
         upstream.sendLoggingMessage({
-          ...notification.params,
+          ...params,
           logger: logger === undefined ? name : `${name}/${logger}`,
         }),
       );
@@ -187,6 +192,26 @@ export async function runGateway({
       log(`server "${name}" closed; its tools are gone`);
       notify(upstream.sendToolListChanged());
     };
+  }
+
+  /** A value from a server with its secrets taken out, unless the server is exempt. */
+  function secretsOut<T>(server: string, operation: string, value: T): T {
+    const policy = downstream.get(server)?.policy;
+    if (redactor === undefined || policy?.checksSecrets === false) return value;
+    return redactor.apply(server, operation, value);
+  }
+
+  /** The answer to a forwarded request, with secrets taken out of it, error or not. */
+  async function answered<T>(server: string, operation: string, pending: Promise<T>): Promise<T> {
+    try {
+      return secretsOut(server, operation, await pending);
+    } catch (error) {
+      if (!(error instanceof ProtocolError)) throw error;
+      // An error can carry what the call read as well as a result can.
+      const safe = secretsOut(server, operation, { message: error.message, data: error.data });
+      if (safe.message === error.message && safe.data === error.data) throw error;
+      throw ProtocolError.fromError(error.code, safe.message, safe.data);
+    }
   }
 
   /** Request options that carry cancellation and progress from the client to a server. */
@@ -362,9 +387,13 @@ export async function runGateway({
     }
     const refusal = await admit(operation, ctx);
     if (refusal !== undefined) return blockedToolResult(refusal);
-    return entry.client.request(
-      { method: 'tools/call', params: forwardedParams(request.params, { name }) },
-      relayRequest(ctx),
+    return answered(
+      entry.name,
+      request.params.name,
+      entry.client.request(
+        { method: 'tools/call', params: forwardedParams(request.params, { name }) },
+        relayRequest(ctx),
+      ),
     );
   });
 
@@ -399,7 +428,11 @@ export async function runGateway({
       };
       const refusal = await admit(operation, ctx);
       if (refusal !== undefined) throw new ProtocolError(BLOCKED_ERROR_CODE, blockedText(refusal));
-      return entry.client.getPrompt(forwardedParams(request.params, { name }), relayRequest(ctx));
+      return answered(
+        entry.name,
+        operation.name,
+        entry.client.getPrompt(forwardedParams(request.params, { name }), relayRequest(ctx)),
+      );
     });
   }
 
@@ -482,7 +515,11 @@ export async function runGateway({
       const operation = { name: `resource ${request.params.uri}`, labels, server: entry.name };
       const refusal = await admit(operation, ctx);
       if (refusal !== undefined) throw new ProtocolError(BLOCKED_ERROR_CODE, blockedText(refusal));
-      return entry.client.readResource(forwardedParams(request.params, {}), relayRequest(ctx));
+      return answered(
+        entry.name,
+        operation.name,
+        entry.client.readResource(forwardedParams(request.params, {}), relayRequest(ctx)),
+      );
     });
 
     upstream.setRequestHandler('resources/subscribe', async (request, ctx) => {

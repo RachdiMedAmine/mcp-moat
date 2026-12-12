@@ -76,7 +76,8 @@ read the environment of the user's processes.
 | A server asking the user for input while posing as someone else                        | In gateway mode, server questions are prefixed with the server name                                                             | v0.1   |
 | Instructions hidden in the descriptions of a server nobody vetted                      | `descriptions: untrusted`: the server's descriptions count as untrusted content in the session                                  | v0.1   |
 | Tool description changed after the user approved the server                            | Pinning: each tool's definition is pinned on first use; a changed or new tool is withheld until `mcp-moat pin` accepts it       | v0.1   |
-| Secrets in tool output reaching the model                                              | Redaction of known secret formats                                                                                               | v0.2   |
+| Secrets in tool output reaching the model                                              | Known secret formats replaced in results, errors and server log messages (ADR 0014)                                             | v0.2   |
+| A secret leaving through an egress call                                                | Egress calls whose arguments carry a known secret format are refused, or asked about                                            | v0.2   |
 | A web page or another local program talking to a listening mcp-moat                    | Loopback only, a bearer token from the environment, and `Host`/`Origin` checks (ADR 0012)                                       | v0.2   |
 | Server tokens leaking through the config, logs or the wrong server                     | Header values come from environment variables, are never logged, and are sent only to `https` URLs or this machine              | v0.2   |
 | No record of what an agent did                                                         | Audit log of every decision; each entry includes the hash of the previous one, so edits and deletions are detectable (ADR 0010) | v0.1   |
@@ -112,6 +113,9 @@ so the table can be checked rather than believed.
   after resolving `..`. A symlink inside an allowed directory that leads outside it is not
   detected (see ADR 0003).
 
+- **Secrets in formats nobody described.** Redaction finds known formats only. A plain
+  password, an unknown token, or a secret that is encoded or split reaches the model
+  (ADR 0014).
 - **OAuth.** Remote servers that need an OAuth flow cannot be put behind mcp-moat yet.
 - **A remote server reached directly.** For a hosted server, the client can usually reach the
   URL itself. Session rules hold only if the URL and token are given to mcp-moat alone.

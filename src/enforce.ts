@@ -9,6 +9,7 @@ import type { Audit } from './audit.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
+import type { Redactor } from './redactor.js';
 import {
   BLOCKED_ERROR_CODE,
   blockedText,
@@ -26,6 +27,8 @@ export interface EnforcerOptions {
   pins: PinGate;
   audit: Audit;
   log: (line: string) => void;
+  /** Takes secrets out of results; without one, results pass as they are. */
+  redactor?: Redactor | undefined;
 }
 
 /**
@@ -43,6 +46,8 @@ class Enforcer {
   // these never mix with requests the server sends.
   private readonly pendingToolLists = new Set<RequestId>();
   private readonly pendingCapabilities = new Set<RequestId>();
+  /** Forwarded calls, reads and prompts whose answers are checked for secrets, by name. */
+  private readonly pendingContent = new Map<RequestId, string>();
   /** Questions mcp-moat put to the user, by the id of the elicitation request. */
   private readonly questions = new Map<string, (answer: JSONRPCMessage) => void>();
   /** Client requests held for the user's answer, with how to abandon each. */
@@ -55,9 +60,10 @@ class Enforcer {
   private readonly pins: PinGate;
   private readonly audit: Audit;
   private readonly log: (line: string) => void;
+  private readonly redactor: Redactor | undefined;
 
   constructor(
-    { server, policy, guard, pins, audit, log }: EnforcerOptions,
+    { server, policy, guard, pins, audit, log, redactor }: EnforcerOptions,
     private readonly io: ProxyIO,
   ) {
     this.server = server;
@@ -66,6 +72,13 @@ class Enforcer {
     this.pins = pins;
     this.audit = audit;
     this.log = log;
+    this.redactor = redactor;
+  }
+
+  /** Secrets out of a value from the server, unless the policy exempts it. */
+  private redact<T>(operation: string, value: T): T {
+    if (this.redactor === undefined || !this.policy.checksSecrets) return value;
+    return this.redactor.apply(this.server, operation, value);
   }
 
   fromClient(message: JSONRPCMessage): Verdict | Promise<Verdict> {
@@ -104,9 +117,25 @@ class Enforcer {
     if ('method' in message) {
       const kind = contentKindOf(message.method.replace(/^notifications\//, ''));
       if (kind && !this.policy.content(kind).exposed) return { drop: true };
+      if (message.method === 'notifications/message') {
+        return { forward: { ...message, params: this.redact('log message', message.params) } };
+      }
       return { forward: message };
     }
-    if (message.id === undefined || !('result' in message)) return { forward: message };
+    if (message.id === undefined) return { forward: message };
+
+    const content = this.pendingContent.get(message.id);
+    if (content !== undefined) {
+      this.pendingContent.delete(message.id);
+      // An error can carry what the call read as well as a result can.
+      return {
+        forward:
+          'result' in message
+            ? { ...message, result: this.redact(content, message.result) }
+            : { ...message, error: this.redact(content, message.error) },
+      };
+    }
+    if (!('result' in message)) return { forward: message };
 
     if (this.pendingToolLists.delete(message.id)) {
       const tools = message.result.tools;
@@ -249,6 +278,19 @@ class Enforcer {
   }
 
   private guarded(
+    request: JSONRPCRequest,
+    operation: Operation,
+    refuse: Reply,
+  ): Verdict | Promise<Verdict> {
+    const track = (verdict: Verdict) => {
+      if ('forward' in verdict) this.pendingContent.set(request.id, operation.name);
+      return verdict;
+    };
+    const verdict = this.admitted(request, operation, refuse);
+    return verdict instanceof Promise ? verdict.then(track) : track(verdict);
+  }
+
+  private admitted(
     request: JSONRPCRequest,
     operation: Operation,
     refuse: Reply,

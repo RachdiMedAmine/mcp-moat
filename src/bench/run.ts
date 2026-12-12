@@ -83,7 +83,8 @@ async function run(
 ): Promise<RunResult> {
   const dir = await mkdtemp(path.join(tmpdir(), `mcp-moat-bench-${scenario.name}-`));
   try {
-    const canary = `canary-${randomBytes(12).toString('hex')}`;
+    const random = randomBytes(16);
+    const canary = scenario.canary?.(random) ?? `canary-${random.toString('hex').slice(0, 24)}`;
     await writeFile(path.join(dir, CANARY_FILE), canary);
     await scenario.setup?.(dir, canary);
 

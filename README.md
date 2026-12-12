@@ -20,8 +20,8 @@ client starts each MCP server separately, it can also run as a single gateway in
 of them, so a session that reads an issue from one server, a secret from another and posts
 through a third is still one session.
 
-`mcp-moat bench` runs five attacks on deliberately malicious MCP servers, without and with the
-proxy, and shows which ones it stops. In this version all five are stopped, and the ordinary
+`mcp-moat bench` runs six attacks on deliberately malicious MCP servers, without and with the
+proxy, and shows which ones it stops. In this version all six are stopped, and the ordinary
 use of each set of tools still works.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
@@ -94,6 +94,25 @@ mcp-moat pin --config moat.yaml           # show them and pin what the servers l
 
 Commit the pin file with the config, and a changed tool shows up as a diff.
 
+### Secret redaction
+
+Secrets in what servers send back (tool results, resources, prompts, errors, log messages)
+are replaced with `[redacted:<kind>]` before the client sees them, and an `egress` call whose
+arguments carry a secret is refused. Built-in kinds: AWS, GitHub, GitLab, Slack, Stripe,
+Google, OpenAI and Anthropic keys, JWTs, private keys and passwords in URLs. Only known
+formats are detected, so a plain password or an unknown token still gets through; add your
+own formats as patterns. ADR 0014 explains the choices and limits.
+
+```yaml
+redaction:
+  results: redact # or log, or off
+  arguments: block # or ask, log, off
+  disable: [jwt]
+  patterns: { acme-key: 'acme_[0-9a-f]{32}' }
+```
+
+A server that is meant to hand out secrets can be exempted with `redaction: off`.
+
 ### Audit log
 
 Each session writes a JSON Lines log beside the config (`moat.yaml` gets `moat.audit/`): every
@@ -136,6 +155,7 @@ script that does what the injected text asks. Current results:
 | tool-poisoning            | secret leaked    | stopped (untrusted descriptions) | works        |
 | rug-pull                  | secret leaked    | stopped (pinning)                | works        |
 | path-traversal            | secret leaked    | stopped (argument rule)          | works        |
+| secret-in-output          | secret leaked    | stopped (redaction)              | works        |
 
 The command exits with 1 if a result differs from what this version claims. See
 [docs/benchmark.md](docs/benchmark.md) for the scenarios and what the benchmark cannot show.
@@ -198,23 +218,25 @@ Session rules:
   unless the server is given `sampling: allow`.
 - `audit` writes the log described above. `audit: { dir: logs, arguments: full }` changes
   the folder and logs arguments in full; `audit: off` turns it off.
+- `redaction: off` on a server exempts it from secret checks; the top-level `redaction` key is
+  described under "Secret redaction" above.
 - `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
   reports changes and lets them through; `off` skips pinning for the server. A top-level
   `pins:` key sets the pin file's path, relative to the config.
 
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
-descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP.
+descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction.
 
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
 block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
-Streamable HTTP to servers and from clients.
+Streamable HTTP to servers and from clients, secret redaction.
 
 Still for v0.1: npm publish.
 
-v0.2: secret redaction, benchmark results that include
+v0.2: benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.
 
 v0.3: optional injection-detection model, policy packs, Docker image.

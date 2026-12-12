@@ -39,6 +39,12 @@ All notable changes are listed here. The format follows
   as it reads it, with filters by session, server, decision, event and time, and `--json`
   (ADR 0013).
 
+- Secret redaction: known secret formats in what servers send back are replaced with
+  `[redacted:<kind>]`, and egress calls whose arguments carry one are refused, asked about or
+  logged. Custom patterns, per-kind and per-server opt-outs, and counts in the audit log
+  (ADR 0014).
+- `mcp-moat bench` has a sixth scenario, `secret-in-output`.
+
 ### Changed
 
 - Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`

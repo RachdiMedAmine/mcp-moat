@@ -19,6 +19,8 @@ export interface ServerPolicy {
   /** Whether what the server says about its tools, prompts and resources is untrusted text. */
   untrustedDescriptions: boolean;
   pinning: PinMode;
+  /** Whether secrets are checked in what the server returns and in egress calls to it. */
+  checksSecrets: boolean;
 }
 
 type Matcher = (value: string) => boolean;
@@ -59,6 +61,7 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
     allowsSampling: server.sampling === 'allow',
     untrustedDescriptions: server.descriptions === 'untrusted',
     pinning: server.pinning,
+    checksSecrets: server.redaction === 'on',
     checkCall(name, args) {
       if (!exposesTool(name)) {
         return { allowed: false, reason: `tool "${name}" is not allowed by policy` };

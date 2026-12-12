@@ -155,6 +155,16 @@ function describe(entry: StoredEntry): [string, string] {
       return [text(entry.decision), `${server}  ${operation}${reason}`];
     case 'observed':
       return ['untrusted', `${server}  ${operation}: descriptions counted as untrusted`];
+    case 'redacted':
+      return [
+        text(entry.decision),
+        `${server}  ${operation}: ` +
+          (isRecord(entry.kinds)
+            ? Object.entries(entry.kinds)
+                .map(([kind, count]) => `${text(count)} ${kind}`)
+                .join(', ')
+            : text(entry.kinds)),
+      ];
     case 'pinned':
       return ['pinned', `${server}  ${list(entry.tools)}`];
     case 'pin-change':
@@ -165,6 +175,10 @@ function describe(entry: StoredEntry): [string, string] {
     default:
       return [text(entry.event), JSON.stringify(entry)];
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function text(value: unknown): string {

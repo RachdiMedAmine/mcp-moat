@@ -22,7 +22,7 @@ export type AuditEvent =
       args?: unknown;
       decision: 'forwarded' | 'refused' | 'asked';
       /** What refused it, or for a call forwarded in `log` mode, the rule that would have. */
-      by?: 'policy' | 'pin' | 'session' | 'audit';
+      by?: 'policy' | 'pin' | 'session' | 'secrets' | 'audit';
       reason?: string;
     }
   | {
@@ -33,6 +33,15 @@ export type AuditEvent =
       reason: string;
     }
   | { event: 'observed'; server: string; operation: string }
+  | {
+      event: 'redacted';
+      server: string;
+      /** What the secrets came back from: a tool, resource or prompt, or `log message`. */
+      operation: string;
+      /** How many of each kind; never the secrets themselves. */
+      kinds: Record<string, number>;
+      decision: 'redacted' | 'logged';
+    }
   | { event: 'pinned'; server: string; tools: string[] }
   | {
       event: 'pin-change';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Label, TrifectaMode } from '../src/config.js';
+import type { ArgumentMode, Label, TrifectaMode } from '../src/config.js';
 import { noAudit } from '../src/audit.js';
+import { compileScanner } from '../src/secrets.js';
 import { Guard, Session, type Operation } from '../src/session.js';
 
 const op = (name: string, ...labels: Label[]): Operation => ({
@@ -120,5 +121,59 @@ describe('Guard', () => {
     expect(g.admit(post)).toEqual({ kind: 'forward' });
     expect(g.admit(issue)).toEqual({ kind: 'forward' });
     expect(lines).toEqual([]);
+  });
+});
+
+describe('Guard secret checks', () => {
+  // Built at run time so no file in the repository looks like it holds a real token.
+  const token = `ghp_${'aB3'.repeat(12)}`;
+  const scanner = compileScanner({});
+  const guard = (
+    secrets: ArgumentMode,
+    trifecta: TrifectaMode = 'block',
+    exempt: string[] = [],
+  ) => {
+    const lines: string[] = [];
+    const g = new Guard(trifecta, (line) => lines.push(line), noAudit, {
+      mode: secrets,
+      scanner,
+      exempt: new Set(exempt),
+    });
+    return { g, lines };
+  };
+  const leak = { ...post, args: { body: `here: ${token}` } };
+
+  it('refuses a secret on its way out in block mode, naming its kind only', () => {
+    const { g, lines } = guard('block');
+    const admission = g.admit(leak);
+    expect(admission).toMatchObject({ kind: 'refuse' });
+    expect(JSON.stringify(admission)).toContain('1 github-token');
+    expect(JSON.stringify([admission, lines])).not.toContain(token);
+  });
+
+  it('asks in ask mode and lets it through in log and off modes', () => {
+    expect(guard('ask').g.admit(leak)).toMatchObject({ kind: 'ask' });
+    const logged = guard('log');
+    expect(logged.g.admit(leak)).toEqual({ kind: 'forward' });
+    expect(logged.lines.join()).toMatch(/^secrets log: .*github-token/);
+    expect(guard('off').g.admit(leak)).toEqual({ kind: 'forward' });
+  });
+
+  it('checks only egress calls, and not servers exempted from it', () => {
+    const { g } = guard('block');
+    expect(g.admit({ ...secret, args: { body: token } })).toEqual({ kind: 'forward' });
+    expect(guard('block', 'block', ['s']).g.admit(leak)).toEqual({ kind: 'forward' });
+  });
+
+  it('gives both reasons when the trifecta and a secret object, and the stricter mode wins', () => {
+    const { g } = guard('block', 'ask');
+    g.admit(issue);
+    g.admit(secret);
+    const admission = g.admit(leak);
+    expect(admission).toMatchObject({ kind: 'refuse' });
+    expect(JSON.stringify(admission)).toMatch(/untrusted content.*; and the arguments/);
+
+    const asking = guard('ask', 'log').g;
+    expect(asking.admit(leak)).toMatchObject({ kind: 'ask' });
   });
 });

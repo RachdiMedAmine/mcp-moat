@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { BUILT_IN_KINDS, patternProblem } from './secrets.js';
 
 export const LABELS = ['untrusted', 'private', 'egress'] as const;
 export type Label = (typeof LABELS)[number];
@@ -68,6 +69,11 @@ const ServerConfig = z.strictObject({
   sampling: z.enum(['allow', 'deny']).default('deny'),
   /** What happens when a tool differs from its pinned definition (ADR 0009). */
   pinning: z.enum(PIN_MODES).default('block'),
+  /**
+   * `off` exempts the server from secret checks, for one whose job is to hand out secrets the
+   * agent is meant to use (ADR 0014).
+   */
+  redaction: z.enum(['on', 'off']).default('on'),
 });
 
 export const TRIFECTA_MODES = ['block', 'ask', 'log'] as const;
@@ -76,6 +82,46 @@ export type TrifectaMode = (typeof TRIFECTA_MODES)[number];
 const SessionConfig = z.strictObject({
   /** What happens to an egress call once the session has seen untrusted and private data. */
   trifecta: z.enum(TRIFECTA_MODES).default('block'),
+});
+
+export const RESULT_MODES = ['redact', 'log', 'off'] as const;
+export type ResultMode = (typeof RESULT_MODES)[number];
+export const ARGUMENT_MODES = ['block', 'ask', 'log', 'off'] as const;
+export type ArgumentMode = (typeof ARGUMENT_MODES)[number];
+
+const RedactionConfig = z.strictObject({
+  /** Secrets in what servers send back: tool results, resources, prompts, log messages. */
+  results: z.enum(RESULT_MODES).default('redact'),
+  /** Secrets in the arguments of an egress call, on their way out. */
+  arguments: z.enum(ARGUMENT_MODES).default('block'),
+  disable: z.array(z.enum(BUILT_IN_KINDS)).default([]),
+  /** Extra secret formats, by name, as regular expressions. */
+  patterns: z
+    .record(z.string(), z.string().min(1))
+    .default({})
+    // Checked here rather than on the key, where zod would only say "invalid key".
+    .superRefine((patterns, ctx) => {
+      for (const [name, source] of Object.entries(patterns)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'pattern names are lowercase letters, digits and "-"',
+          });
+        }
+        if ((BUILT_IN_KINDS as readonly string[]).includes(name)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'this name is taken by a built-in pattern',
+          });
+        }
+        const problem = patternProblem(source);
+        if (problem !== undefined) {
+          ctx.addIssue({ code: 'custom', path: [name], message: `unusable pattern: ${problem}` });
+        }
+      }
+    }),
 });
 
 // Arguments are written as a digest by default: in full, the audit log would collect every
@@ -91,6 +137,7 @@ const AuditConfig = z.union([
 
 const Config = z.strictObject({
   session: SessionConfig.prefault({}),
+  redaction: RedactionConfig.prefault({}),
   audit: AuditConfig.default({ arguments: 'digest' }),
   /** The pin file, relative to the config; by default `<config name>.pins.json` beside it. */
   pins: z.string().min(1).optional(),

@@ -20,7 +20,9 @@ import { runPinCommand } from './pin-command.js';
 import { PinError, PinGate, PinStore, pinsFileFor } from './pins.js';
 import { compilePolicy } from './policy.js';
 import type { InterceptorFactory } from './proxy.js';
-import { Guard } from './session.js';
+import { Redactor } from './redactor.js';
+import { compileScanner } from './secrets.js';
+import { Guard, type SecretRule } from './session.js';
 import { runRelay, ServerStartError } from './relay.js';
 import { clientTransport, TOKEN_VARIABLE } from './stdio.js';
 import { describeTarget, openTarget } from './targets.js';
@@ -126,6 +128,16 @@ async function serve(session: SessionRunner, address: ListenAddress | undefined)
   return 0;
 }
 
+/** What a session needs to check secrets: the rule for egress arguments, and a redactor. */
+function secretChecks(config: Config, exempt: string[], audit: Audit) {
+  const scanner = compileScanner(config.redaction);
+  const rule: SecretRule = { mode: config.redaction.arguments, scanner, exempt: new Set(exempt) };
+  return { rule, redactor: new Redactor(config.redaction.results, scanner, audit, log) };
+}
+
+const exemptFrom = (servers: { name: string; server: { redaction: string } }[]) =>
+  servers.filter(({ server }) => server.redaction === 'off').map(({ name }) => name);
+
 async function runGatewayCommand(cli: Extract<CliCommand, { kind: 'gateway' }>): Promise<number> {
   const { configPath } = cli;
   let config;
@@ -150,6 +162,7 @@ async function runGatewayCommand(cli: Extract<CliCommand, { kind: 'gateway' }>):
       'gateway',
       servers.map(({ name }) => name),
     );
+    const secrets = secretChecks(config, exemptFrom(servers), audit);
     try {
       await runGateway({
         servers: servers.map(({ name, server, target }) => ({
@@ -157,7 +170,8 @@ async function runGatewayCommand(cli: Extract<CliCommand, { kind: 'gateway' }>):
           policy: compilePolicy(server),
           connect: () => openTarget(target),
         })),
-        guard: new Guard(config.session.trifecta, log, audit),
+        guard: new Guard(config.session.trifecta, log, audit, secrets.rule),
+        redactor: secrets.redactor,
         pins: new PinGate(store, log, audit),
         audit,
         log,
@@ -191,10 +205,16 @@ async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Pro
       interceptor = async () => {
         const store = await PinStore.load(pinsFileFor(configPath, config.pins));
         const audit = openAudit(configPath, config, 'proxy', [serverName]);
+        const secrets = secretChecks(
+          config,
+          exemptFrom([{ name: serverName, server: selected.server }]),
+          audit,
+        );
         const factory = enforcer({
           server: serverName,
           policy: compilePolicy(selected.server),
-          guard: new Guard(config.session.trifecta, log, audit),
+          guard: new Guard(config.session.trifecta, log, audit, secrets.rule),
+          redactor: secrets.redactor,
           pins: new PinGate(store, log, audit),
           audit,
           log,
