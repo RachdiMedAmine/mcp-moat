@@ -11,9 +11,18 @@ export interface InitOptions {
   folder: string | undefined;
 }
 
+/** How a pack's server starts in the Docker image, which has it installed. */
+const IMAGE_COMMANDS: Record<string, string> = {
+  filesystem: '[mcp-server-filesystem, <folder>]',
+  github: '[github-mcp-server, stdio]',
+  notion: '[notion-mcp-server]',
+};
+
 // Beside dist/ in the package, and beside src/ in the repository.
 const PACKS = fileURLToPath(new URL('../packs/', import.meta.url));
 const FOLDER = '<folder>';
+// The command key of a pack, up to the key after it.
+const COMMAND = /^ {2}command:[^]*?(?=^ {2}[a-z]+:)/m;
 
 const HEADER = `# Written by mcp-moat init. It is yours to change; mcp-moat never rewrites it.
 #
@@ -37,12 +46,17 @@ export async function packNames(): Promise<string[]> {
 }
 
 /** A config made of the named packs, with their comments. */
-export async function renderConfig(packs: string[], folder: string | undefined): Promise<string> {
+export async function renderConfig(
+  packs: string[],
+  folder: string | undefined,
+  inImage = false,
+): Promise<string> {
   const sections = await Promise.all(
     packs.map(async (name) => {
       const source = await readFile(path.join(PACKS, `${name}.yaml`), 'utf8');
+      const command = inImage ? IMAGE_COMMANDS[name] : undefined;
       return (
-        source
+        (command === undefined ? source : source.replace(COMMAND, `  command: ${command}\n`))
           // Quoted as JSON, which YAML reads as it is, whatever the path holds. A function, so
           // that "$&" in a path is not taken for a replacement pattern.
           .replace(FOLDER, () => JSON.stringify((folder ?? FOLDER).replaceAll('\\', '/')))
@@ -57,16 +71,21 @@ export async function renderConfig(packs: string[], folder: string | undefined):
 }
 
 /** `mcp-moat init`: writes a config from policy packs. Returns the exit code. */
-export async function runInitCommand(options: InitOptions): Promise<number> {
+export async function runInitCommand(
+  options: InitOptions,
+  inImage = process.env.MCP_MOAT_IMAGE !== undefined,
+): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(`mcp-moat: ${message}\n`);
     return 2;
   };
-  const known = await packNames();
+  const known = inImage ? Object.keys(IMAGE_COMMANDS) : await packNames();
   const packs = [...new Set(options.packs)];
   const unknown = packs.filter((name) => !known.includes(name));
   if (packs.length === 0 || unknown.length > 0) {
-    const problem = unknown.length > 0 ? `no pack named ${unknown.join(', ')}` : 'name a pack';
+    const where = inImage ? ' in the image' : '';
+    const problem =
+      unknown.length > 0 ? `no pack named ${unknown.join(', ')}${where}` : 'name a pack';
     return fail(`${problem}; there is ${known.join(', ')}`);
   }
 
@@ -81,7 +100,7 @@ export async function runInitCommand(options: InitOptions): Promise<number> {
   const folder = options.folder === undefined ? undefined : path.resolve(options.folder);
   if (folder !== undefined && !(await isFolder(folder))) return fail(`${folder} is not a folder`);
 
-  const source = await renderConfig(packs, folder);
+  const source = await renderConfig(packs, folder, inImage);
   const configPath = path.resolve(options.configPath);
   try {
     // wx: a config holds decisions someone made, so an existing one is never overwritten.
@@ -91,7 +110,7 @@ export async function runInitCommand(options: InitOptions): Promise<number> {
       ? fail(`${configPath} already exists; choose another name with --config`)
       : fail(`cannot write ${configPath}: ${(error as Error).message}`);
   }
-  process.stdout.write(nextSteps(source, configPath));
+  process.stdout.write(nextSteps(source, configPath, folder, inImage));
   return 0;
 }
 
@@ -103,11 +122,16 @@ async function isFolder(folder: string): Promise<boolean> {
   }
 }
 
-function nextSteps(source: string, configPath: string): string {
+function nextSteps(
+  source: string,
+  configPath: string,
+  folder: string | undefined,
+  inImage: boolean,
+): string {
   const variables = Object.values(parseConfig(source).servers).flatMap((server) => server.env);
-  const client = {
-    mcpServers: { moat: { command: 'mcp-moat', args: ['--config', configPath] } },
-  };
+  const moat = inImage
+    ? { command: 'docker', args: dockerArguments(configPath, folder, variables) }
+    : { command: 'mcp-moat', args: ['--config', configPath] };
   return [
     `Wrote ${configPath}. Read it before you use it: it says what each tool may do.`,
     '',
@@ -117,7 +141,38 @@ function nextSteps(source: string, configPath: string): string {
     'Then point the client at mcp-moat, in place of the servers themselves. A server the client',
     'also reaches directly is not protected.',
     '',
-    JSON.stringify(client, null, 2),
+    JSON.stringify({ mcpServers: { moat } }, null, 2),
     '',
+    ...(inImage
+      ? [
+          'Replace <config folder> and <project folder> with the full paths on your machine. On',
+          'Linux, add "--user" and "<uid>:<gid>" to the arguments if your user ID is not 1000.',
+          '',
+        ]
+      : []),
   ].join('\n');
+}
+
+/**
+ * The arguments that start the image with no more access than the config needs. The config
+ * itself is mounted read only on top of its folder, so that a server cannot loosen it.
+ */
+function dockerArguments(
+  configPath: string,
+  folder: string | undefined,
+  variables: string[],
+): string[] {
+  const config = path.basename(configPath);
+  return [
+    ...['run', '-i', '--rm', '--read-only', '--tmpfs', '/tmp'],
+    ...['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges'],
+    // Only the local filesystem server can do without a network.
+    ...(variables.length === 0 ? ['--network', 'none'] : []),
+    ...['-v', `<config folder>:${path.dirname(configPath)}`],
+    ...['-v', `<config folder>/${config}:${configPath}:ro`],
+    ...(folder === undefined ? [] : ['-v', `<project folder>:${folder}:ro`]),
+    ...variables.flatMap((variable) => ['-e', variable]),
+    'mcp-moat',
+    ...['--config', configPath],
+  ];
 }

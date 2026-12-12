@@ -92,6 +92,35 @@ $MCP_MOAT_TOKEN`. Only loopback addresses are accepted, and requests from web pa
 (`Host` or `Origin` not local) are refused. Each client session gets its own servers, session
 state and audit log, exactly as with stdio. The reasoning is in ADR 0012.
 
+### In Docker
+
+The image holds mcp-moat and the filesystem, GitHub and Notion servers, at the versions the packs
+were reviewed against. A server in it cannot read your other files or your environment. It is not
+published yet, so build it first:
+
+```sh
+docker build -t mcp-moat .
+mkdir moat
+docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" mcp-moat init --folder /work filesystem github
+```
+
+`init` prints the client entry to use. It mounts your project and the config read only, drops all
+privileges, and passes in only the tokens the servers need. Mount the folder that holds the
+config, not just the file: the pins and the audit log are kept there, and mcp-moat refuses to
+start if it would lose them.
+
+To use another server, build an image from this one:
+
+```dockerfile
+FROM mcp-moat
+USER root
+RUN npm install -g some-mcp-server@1.2.3
+USER node
+```
+
+`--listen` accepts only loopback addresses, so a published port (`-p`) does not reach it. On Linux
+it works with `--network host`. ADR 0022 has the reasoning and the limits.
+
 ### Pinning
 
 The first time mcp-moat sees a server, it pins each tool's description and schema in a file
@@ -289,7 +318,7 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model.
+0021 for leaving out a detection model, 0022 for the Docker image.
 
 ## Roadmap
 
@@ -300,7 +329,8 @@ Streamable HTTP to servers and from clients, secret redaction, `ask` for clients
 
 Publishing to npm waits for a beta.
 
-v0.3, in progress: policy packs and `mcp-moat init` (done), Docker image. A model that detects
+v0.3, in progress: a replay of AgentDojo's tasks and attacks, trusted destinations, policy packs
+with `mcp-moat init`, and a Docker image are done; a beta comes next. A model that detects
 injections was planned and dropped; ADR 0021 says why.
 
 ## Development

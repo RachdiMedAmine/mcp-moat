@@ -84,6 +84,28 @@ describe.each(packs)('the $name pack', ({ server, version, tools }) => {
   });
 });
 
+describe('the packs in the Docker image', () => {
+  const dockerfile = readFileSync('Dockerfile', 'utf8');
+  const { dependencies } = JSON.parse(readFileSync('docker/servers/package.json', 'utf8')) as {
+    dependencies: Record<string, string>;
+  };
+
+  it.each(packs.filter(({ name }) => name !== 'playwright'))(
+    'start the installed $name server, with the same rules and version',
+    async ({ name, server }) => {
+      const inImage = parseConfig(await renderConfig([name], '/srv/project', true)).servers[name];
+      expect(inImage?.command?.[0]).toMatch(/^[a-z-]+$/);
+      expect({ ...inImage, command: server.command }).toEqual(server);
+
+      const installed = [
+        ...Object.entries(dependencies).map(([dependency, version]) => `${dependency}@${version}`),
+        ...(/(?<=--from=)ghcr\.io\/\S+/.exec(dockerfile) ?? []),
+      ];
+      expect(server.command?.filter((part) => installed.includes(part))).toHaveLength(1);
+    },
+  );
+});
+
 describe('the github pack against the published attack', () => {
   const github = packs.find(({ name }) => name === 'github');
   if (!github) throw new Error('no github pack');

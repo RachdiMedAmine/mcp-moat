@@ -53,6 +53,8 @@ All notable changes are listed here. The format follows
   (agentgateway, ContextForge, MCPProxy, Lasso's and Docker's), each in its own container
   with no network, built from a pinned release. Results and the reasoning are in
   docs/benchmark.md and ADR 0016.
+- A Docker image with mcp-moat and the filesystem, GitHub and Notion servers (ADR 0022). `init`
+  in the image prints a client entry that gives the container only what the config needs.
 - `mcp-moat init` writes a config from policy packs for the filesystem, GitHub, Notion and
   Playwright servers (ADR 0020).
 - `env` on a server lists the variables meant for it, and keeps them from the other servers

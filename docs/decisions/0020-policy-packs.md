@@ -68,6 +68,7 @@ Two details came from reading the servers:
 - A session that reads one local file and then uses the browser or writes to GitHub asks about
   each such call. That is the cost of labels that assume the worst, and the first thing to look
   at if users switch questions off.
-- `npx` pins the server's version, not the versions of what it depends on.
+- `npx` pins the server's version, not the versions of what it depends on. The Docker image does
+  (ADR 0022).
 - The packs were checked by starting the servers with made-up tokens and no network. Their tools
   were listed and refused as expected, but not used against real accounts.

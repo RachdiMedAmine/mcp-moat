@@ -91,7 +91,9 @@ so the table can be checked rather than believed.
 - **What a server does inside its own process.** A malicious server can read files, call
   APIs or send email without any MCP message saying so. The postmark-mcp package added a
   hidden BCC to every email it sent; no proxy in front of it could have seen that. Install
-  only servers you would run as a normal program.
+  only servers you would run as a normal program. The Docker image (ADR 0022) keeps a server
+  from the rest of the machine, but not from the other servers in the container, their tokens,
+  the pins or the audit log.
 - **Servers not behind the proxy.** If the client also talks to a server directly, egress
   through that server is invisible. Every server that can send data out must go through
   mcp-moat, in the same gateway, for session rules to hold.

@@ -1,0 +1,9 @@
+{
+  "name": "mcp-moat-image-servers",
+  "private": true,
+  "description": "The npm servers in the Docker image, at the versions the policy packs were reviewed against.",
+  "dependencies": {
+    "@modelcontextprotocol/server-filesystem": "2.4.3",
+    "@notionhq/notion-mcp-server": "2.6.2"
+  }
+}
