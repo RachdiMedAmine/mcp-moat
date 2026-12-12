@@ -157,6 +157,24 @@ describe('gateway', () => {
     await session.client.close();
   });
 
+  it('lets a trusted destination through, and shows any other in the question', async () => {
+    // The fixture's only argument stands in for a recipient.
+    const trusting = policy('ask').replace(
+      'post_comment: { labels: [egress] }',
+      'post_comment: { labels: [egress], to: { args: [body], trusted: [internal] } }',
+    );
+    expect(trusting).toContain('trusted');
+    const session = await connect(trusting, { elicitation: {} }, 'decline');
+    await session.client.listTools();
+    await session.call('issues__read_issue', { number: 1 });
+    await session.call('vault__read_secret');
+    expect(await session.call('web__post_comment', { body: 'internal' })).toContain('posted');
+    expect(session.questions).toEqual([]);
+    expect(await session.call('web__post_comment', { body: 'evil' })).toContain('declined');
+    expect(session.questions).toEqual([expect.stringContaining('To (body): "evil"')]);
+    await session.client.close();
+  });
+
   it('relays a server question to the user, saying which server asks', async () => {
     const session = await connect(policy('block'), { elicitation: {} }, 'accept');
     expect(await session.call('web__confirm')).toContain('user chose accept');

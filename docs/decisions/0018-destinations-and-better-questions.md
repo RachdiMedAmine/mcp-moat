@@ -61,7 +61,8 @@ The arguments may have been written by an attacker, so they are shown as data:
 - Every value is quoted on its own line. Line breaks, control characters, and invisible or
   direction-changing Unicode characters are escaped, so a value cannot imitate mcp-moat's text.
 - Destinations come first and are never shortened. A call with more than ten gets a count and
-  a warning line.
+  a warning line. One with characters outside plain ASCII is marked, since letters of other
+  alphabets can look the same.
 - Other values are cut at 300 characters, and the cut says how much is missing. After twenty
   arguments, a warning line says how many are left out.
 - Anything the secret scanner recognises is replaced by its kind.
@@ -104,8 +105,14 @@ tools:
 - A pattern that starts with `https://` is compared with the parsed URL: scheme, host, port,
   then path. `https://docs.mycompany.com@evil.example/` is on the host `evil.example`. A URL
   with a user name in it is never trusted.
-- An argument in `args` that the tool's schema does not have is an error when the server starts.
-  Pinning already withholds a tool whose schema changes, such as one that gains a `bcc`.
+- A call with an argument that the tool's schema does not declare: it could be one more
+  destination.
+- Every call to a tool whose schema lacks an argument named in `args`, which is more likely a
+  typing mistake than a choice. mcp-moat logs it when the client lists the tools.
+- A call to a tool that the client has not listed in this session, since its schema is unknown.
+
+Pinning withholds a tool whose schema changes, so one that gains a `bcc` is noticed. With
+`pinning: off`, nobody is told that the rule is now incomplete.
 
 **"Trusted" means that no attacker can read it, not that the user owns it.** In the published
 GitHub attack, private data was written to a public repository of the same owner. Trusting

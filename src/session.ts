@@ -1,5 +1,6 @@
 import type { Audit, AuditEvent } from './audit.js';
 import type { ArgumentMode, Label, TrifectaMode } from './config.js';
+import type { Destination } from './destinations.js';
 import { approvalQuestion } from './question.js';
 import { describeFindings, type SecretScanner } from './secrets.js';
 
@@ -12,6 +13,8 @@ export interface Operation {
   server: string;
   /** The call's arguments, for the audit log. */
   args?: unknown;
+  /** Where the call would send data, when the config says how to read that. */
+  destination?: Destination | undefined;
 }
 
 export type SessionCheck =
@@ -100,7 +103,7 @@ export class Guard {
   admit(operation: Operation): Admission {
     const concerns = this.concernsAbout(operation);
     const [first] = concerns;
-    if (first === undefined) return this.forward(operation, { decision: 'forwarded' });
+    if (first === undefined) return this.forward(operation, this.unopposed(operation));
 
     const reason = concerns.map((concern) => concern.reason).join('; and ');
     const blocking = concerns.find((concern) => concern.mode === 'block');
@@ -162,12 +165,20 @@ export class Guard {
   private concernsAbout(operation: Operation): Concern[] {
     const concerns: Concern[] = [];
     const check = this.session.check(operation);
-    if (check.trifecta) {
+    if (check.trifecta && operation.destination?.safe === undefined) {
       concerns.push({ by: 'session', mode: this.mode, reason: trifectaReason(operation, check) });
     }
     const secrets = this.secretsIn(operation);
     if (secrets !== undefined) concerns.push(secrets);
     return concerns;
+  }
+
+  /** A call nothing objects to. When only its destination made the difference, the log says so. */
+  private unopposed(operation: Operation): Outcome {
+    const safe = operation.destination?.safe;
+    return safe !== undefined && this.session.check(operation).trifecta
+      ? { decision: 'forwarded', reason: SAFE_REASON[safe] }
+      : { decision: 'forwarded' };
   }
 
   /** A secret on its way out through an egress call, if there is one. */
@@ -221,6 +232,11 @@ export class Guard {
 
 type CallEvent = Extract<AuditEvent, { event: 'call' }>;
 type Outcome = Omit<CallEvent, 'event' | 'server' | 'operation' | 'args'>;
+
+const SAFE_REASON = {
+  trusted: 'it goes to trusted destinations only',
+  none: 'it names no destination',
+};
 
 function heading(concern: Concern): string {
   return concern.by === 'session' ? 'trifecta' : 'secrets';

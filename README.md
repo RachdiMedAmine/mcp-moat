@@ -209,6 +209,32 @@ Tool rules:
 - `url` replaces `command` for a remote server; `headers` go with it.
 - Server names are letters, digits and `-`.
 
+Where data goes:
+
+```yaml
+send_email:
+  labels: [egress]
+  to: { args: [recipients, cc, bcc], trusted: ['*@mycompany.com'] }
+create_calendar_event:
+  labels: [egress]
+  to: { args: ['attendees[].email'], none: allow }
+create_issue:
+  labels: [egress]
+  to: { args: [owner/repo], trusted: [myorg/internal-docs] }
+```
+
+- `to.args` names the arguments of an `egress` tool that hold its destinations, so that the
+  question in `ask` mode shows them first. List all of them: one left out is not checked.
+- A call whose destinations all match `to.trusted` does not count as egress for the session
+  rule. **Trust only places no outsider can read.** In the GitHub attack the data went to a public
+  repository of the same owner, so `myorg/*` would let it through.
+- `none: allow` does the same for a call that names no destination. Do not use it where a
+  missing destination means an existing one, such as a reply.
+- Patterns are globs. One that starts with `https://` is compared with the parsed URL, and
+  `https://*.mycompany.com` covers subdomains.
+- Anything unclear is not trusted: two addresses in one string, a URL with a user name, an
+  argument the tool does not declare. Secrets are refused whatever the destination.
+
 Session rules:
 
 - A server's `labels` apply to all its tools, resources and prompts; a tool's `labels` add to
@@ -247,7 +273,8 @@ The reasoning behind these rules, and their limits, is in [docs/decisions](docs/
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
-count of false alarms, 0018 for the question in `ask` mode.
+count of false alarms, 0018 for destinations and the
+question in `ask` mode.
 
 ## Roadmap
 

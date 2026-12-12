@@ -50,6 +50,32 @@ describe('the approval question', () => {
     }
   });
 
+  it('puts destinations first, in full, and not twice', () => {
+    const long = `${'x'.repeat(400)}@example.com`;
+    const entry = (value: unknown) => ({ arg: 'to', value, clear: true });
+    const withTo = (entries: ReturnType<typeof entry>[]) =>
+      approvalQuestion(
+        {
+          name: 'send_email',
+          labels: new Set(['egress']),
+          server: 's',
+          args: { body: 'hi', to: entries.map(({ value }) => value) },
+          destination: { entries },
+        },
+        'it can send data out',
+      ).split('\n');
+
+    expect(withTo([entry(long)]).slice(2, 5)).toEqual([`To (to): "${long}"`, 'body: "hi"', '']);
+    expect(withTo([])[2]).toBe('To: no destination given');
+    // A Cyrillic letter that looks like the Latin one.
+    expect(withTo([entry(`s${char(0x430)}rah@example.com`)])[2]).toMatch(
+      /WARNING: not plain ASCII/,
+    );
+    expect(withTo(Array.from({ length: 12 }, () => entry('a')))[12]).toBe(
+      'WARNING: 2 more destinations not shown',
+    );
+  });
+
   it('says how much it leaves out', () => {
     // 302 characters with its quotes.
     expect(ask({ body: 'x'.repeat(300) })).toContain('x ... (2 more characters not shown)');

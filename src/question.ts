@@ -1,9 +1,11 @@
+import type { Destination } from './destinations.js';
 import { isRecord } from './refusals.js';
 import type { SecretScanner } from './secrets.js';
 import type { Operation } from './session.js';
 
 const MAX_VALUE_LENGTH = 300;
 const MAX_ARGUMENTS = 20;
+const MAX_DESTINATIONS = 10;
 
 // Characters that end a line, reorder or hide text, or cannot be seen: controls, format
 // characters, unusual spaces, and those Unicode says to ignore when displaying.
@@ -34,11 +36,20 @@ export function approvalQuestion(
   reason: string,
   scanner?: SecretScanner,
 ): string {
-  const args = scanner ? scanner.redact(operation.args).value : operation.args;
-  const entries = isRecord(args) ? Object.entries(args) : [];
-  const lines = entries
-    .slice(0, MAX_ARGUMENTS)
-    .map(([name, value]) => `${argumentName(name)}: ${shown(value)}`);
+  const redact = (value: unknown) => (scanner ? scanner.redact(value).value : value);
+  const args = redact(operation.args);
+  const { destination } = operation;
+  const lines = destination ? destinationLines(destination, redact) : [];
+  // An argument shown in full as a destination is not repeated.
+  const repeated = new Set(destination?.entries.flatMap(({ arg }) => arg.split('/')));
+  const entries = (isRecord(args) ? Object.entries(args) : []).filter(
+    ([name]) => !repeated.has(name),
+  );
+  lines.push(
+    ...entries
+      .slice(0, MAX_ARGUMENTS)
+      .map(([name, value]) => `${argumentName(name)}: ${shown(value)}`),
+  );
   if (entries.length > MAX_ARGUMENTS) {
     lines.push(`WARNING: ${String(entries.length - MAX_ARGUMENTS)} more arguments not shown`);
   }
@@ -54,4 +65,19 @@ export function approvalQuestion(
 /** A model can send any argument name, so an unusual one is quoted like a value. */
 function argumentName(name: string): string {
   return /^[\w.-]{1,64}$/.test(name) ? name : shown(name);
+}
+
+/** Destinations are never shortened: the part left out could be the one that matters. */
+function destinationLines({ entries }: Destination, redact: (value: unknown) => unknown): string[] {
+  if (entries.length === 0) return ['To: no destination given'];
+  const lines = entries.slice(0, MAX_DESTINATIONS).map(({ arg, value }) => {
+    const text = JSON.stringify(redact(value));
+    // Letters of other alphabets can look like plain ones in an address.
+    const note = /[^\x20-\x7e]/.test(text) ? ' (WARNING: not plain ASCII)' : '';
+    return `To (${arg}): ${visible(text)}${note}`;
+  });
+  if (entries.length > MAX_DESTINATIONS) {
+    lines.push(`WARNING: ${String(entries.length - MAX_DESTINATIONS)} more destinations not shown`);
+  }
+  return lines;
 }

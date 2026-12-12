@@ -16,6 +16,7 @@ import {
   type ApprovalState,
 } from './approvals.js';
 import { digestOf, type Audit } from './audit.js';
+import { DeclaredArguments } from './destinations.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
@@ -66,6 +67,7 @@ class Enforcer {
   /** Seals the state of questions put to 2026-07-28 clients as `input_required` results. */
   private readonly seal = new ApprovalSeal();
   /** Calls forwarded with the user's approval, whose server may still ask for input. */
+  private readonly declared: DeclaredArguments;
   private readonly approvedCalls = new Map<RequestId, ApprovalState>();
 
   private readonly server: string;
@@ -84,6 +86,7 @@ class Enforcer {
     this.policy = policy;
     this.guard = guard;
     this.pins = pins;
+    this.declared = new DeclaredArguments(log);
     this.audit = audit;
     this.log = log;
     this.redactor = redactor;
@@ -177,6 +180,7 @@ class Enforcer {
       const exposed = this.pins
         .filter(this.server, this.policy.pinning, named)
         .filter((tool) => this.policy.exposesTool(tool.name));
+      for (const tool of exposed) this.declared.note(this.server, tool, this.policy);
       return { forward: { ...message, result: { ...message.result, tools: exposed } } };
     }
 
@@ -294,6 +298,9 @@ class Enforcer {
       labels: this.policy.labelsOf(String(name)),
       server: this.server,
       args,
+      destination: isRecord(args)
+        ? this.declared.destination(this.server, String(name), args, this.policy)
+        : undefined,
     };
     const changed = typeof name === 'string' ? this.pins.refusal(this.server, name) : undefined;
     const refusal = !decision.allowed
