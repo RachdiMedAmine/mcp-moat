@@ -14,6 +14,7 @@ import {
 } from './config.js';
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
+import { runInitCommand } from './init-command.js';
 import { runLogsCommand } from './logs-command.js';
 import { listen, MIN_TOKEN_LENGTH, type SessionRunner } from './listen.js';
 import { runPinCommand } from './pin-command.js';
@@ -54,6 +55,8 @@ async function main(argv: string[]): Promise<number> {
       return runProxyCommand(cli);
     case 'gateway':
       return runGatewayCommand(cli);
+    case 'init':
+      return runInitCommand(cli);
     case 'bench':
       return runBench({ json: cli.json });
     case 'pin':

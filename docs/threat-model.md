@@ -112,7 +112,8 @@ so the table can be checked rather than believed.
   that someone rewrote a log and recomputed every hash. That needs the chain head stored
   where the attacker cannot write (ADR 0010).
 - **Covert channels.** Data encoded in the choice, order or timing of otherwise allowed calls.
-- **Wrong labels.** The session rules are exactly as good as the labels in the config.
+- **Wrong labels.** The session rules are exactly as good as the labels in the config. The policy
+  packs (ADR 0020) reduce the chance of a mistake for four servers, at the version they name.
 - **A trusted destination an attacker can read.** `trusted` lets data out to the places it names
   without asking. A public repository, a shared mailbox or a channel with guests is a way out
   like any other. So is an argument that holds a destination and is missing from `to`

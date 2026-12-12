@@ -3,3 +3,4 @@ coverage/
 package-lock.json
 build/
 bench/replay/tasks.json
+packs/record/tools.json

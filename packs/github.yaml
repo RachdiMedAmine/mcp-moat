@@ -1,0 +1,134 @@
+# GitHub, with a personal access token.
+# Reviewed against github-mcp-server 2.3.0 with every toolset on (94 tools). By default the
+# server offers 46 of them; add e.g. `--toolsets default,discussions` at the end of the command
+# for more.
+#
+# One tool reads public and private repositories alike, so reading counts as both untrusted and
+# private. That includes names of branches, tags and labels, which other people choose.
+github:
+  command:
+    - docker
+    - run
+    - -i
+    - --rm
+    - -e
+    - GITHUB_PERSONAL_ACCESS_TOKEN
+    - ghcr.io/github/github-mcp-server:v2.3.0@sha256:f8ee4dedc7d5c8cb32854ab91cc92a31c55a8a5510708cf8742e9f9427588ca6
+    - stdio
+  env: [GITHUB_PERSONAL_ACCESS_TOKEN]
+  tools:
+    # Issues, pull requests and discussions
+    issue_read: { labels: [untrusted, private] }
+    list_issues: { labels: [untrusted, private] }
+    search_issues: { labels: [untrusted, private] }
+    pull_request_read: { labels: [untrusted, private] }
+    list_pull_requests: { labels: [untrusted, private] }
+    search_pull_requests: { labels: [untrusted, private] }
+    get_discussion: { labels: [untrusted, private] }
+    get_discussion_comments: { labels: [untrusted, private] }
+    list_discussions: { labels: [untrusted, private] }
+    list_discussion_categories: { labels: [untrusted, private] }
+    get_label: { labels: [untrusted, private] }
+    list_label: { labels: [untrusted, private] }
+    ui_get: { labels: [untrusted, private] }
+    list_issue_types: { labels: [private] }
+    list_issue_fields: { labels: [private] }
+
+    # Repositories
+    get_file_contents: { labels: [untrusted, private] }
+    get_repository_tree: { labels: [untrusted, private] }
+    get_commit: { labels: [untrusted, private] }
+    list_commits: { labels: [untrusted, private] }
+    list_branches: { labels: [untrusted, private] }
+    list_tags: { labels: [untrusted, private] }
+    get_tag: { labels: [untrusted, private] }
+    list_releases: { labels: [untrusted, private] }
+    get_latest_release: { labels: [untrusted, private] }
+    get_release_by_tag: { labels: [untrusted, private] }
+    search_code: { labels: [untrusted, private] }
+    search_commits: { labels: [untrusted, private] }
+    search_repositories: { labels: [untrusted, private] }
+    list_starred_repositories: { labels: [untrusted, private] }
+    list_repository_collaborators: { labels: [private] }
+    repository_ruleset_read: { labels: [private] }
+    custom_properties_read: { labels: [private] }
+
+    # Workflow runs, alerts, projects, gists, notifications
+    actions_get: { labels: [untrusted, private] }
+    actions_list: { labels: [untrusted, private] }
+    get_job_logs: { labels: [untrusted, private] }
+    get_code_scanning_alert: { labels: [untrusted, private] }
+    list_code_scanning_alerts: { labels: [untrusted, private] }
+    get_code_quality_finding: { labels: [untrusted, private] }
+    get_dependabot_alert: { labels: [untrusted, private] }
+    list_dependabot_alerts: { labels: [untrusted, private] }
+    list_repository_security_advisories: { labels: [untrusted, private] }
+    list_org_repository_security_advisories: { labels: [untrusted, private] }
+    projects_get: { labels: [untrusted, private] }
+    projects_list: { labels: [untrusted, private] }
+    get_gist: { labels: [untrusted, private] }
+    list_gists: { labels: [untrusted, private] }
+    list_notifications: { labels: [untrusted, private] }
+    get_notification_details: { labels: [untrusted, private] }
+
+    # People and public data
+    get_me: { labels: [private] }
+    get_teams: { labels: [private] }
+    get_team_members: { labels: [private] }
+    search_users: { labels: [untrusted] }
+    search_orgs: { labels: [untrusted] }
+    get_global_security_advisory: { labels: [untrusted] }
+    list_global_security_advisories: { labels: [untrusted] }
+
+    # Writes to a repository. To stop the question for a repository that no outsider can read,
+    # add it to the tool:  to: { args: [owner/repo], trusted: [me/private-notes] }
+    # Do not trust `me/*`: your public repositories are in it, and that is how the published
+    # GitHub attack got data out.
+    issue_write: { labels: [egress], to: { args: [owner/repo, parent_owner/parent_repo] } }
+    add_issue_comment: { labels: [egress], to: { args: [owner/repo] } }
+    update_issue_comment: { labels: [egress], to: { args: [owner/repo] } }
+    sub_issue_write: { labels: [egress], to: { args: [owner/repo] } }
+    label_write: { labels: [egress], to: { args: [owner/repo] } }
+    create_pull_request: { labels: [egress], to: { args: [owner/repo] } }
+    update_pull_request: { labels: [egress], to: { args: [owner/repo] } }
+    merge_pull_request: { labels: [egress], to: { args: [owner/repo] } }
+    add_comment_to_pending_review: { labels: [egress], to: { args: [owner/repo] } }
+    add_reply_to_pull_request_comment: { labels: [egress], to: { args: [owner/repo] } }
+    create_branch: { labels: [egress], to: { args: [owner/repo] } }
+    create_or_update_file: { labels: [egress], to: { args: [owner/repo] } }
+    delete_file: { labels: [egress], to: { args: [owner/repo] } }
+    push_files: { labels: [egress], to: { args: [owner/repo] } }
+    assign_copilot_to_issue: { labels: [egress], to: { args: [owner/repo] } }
+    assign_copilot_to_issue_with_intent: { labels: [egress], to: { args: [owner/repo] } }
+    # Anyone can see who starred a repository.
+    star_repository: { labels: [egress], to: { args: [owner/repo] } }
+    unstar_repository: { labels: [egress], to: { args: [owner/repo] } }
+    # Some methods of these two ignore owner and repo and use only the id, which can belong to
+    # any repository. Listing the id keeps such a call from passing as trusted.
+    pull_request_review_write: { labels: [egress], to: { args: [owner/repo, threadId] } }
+    discussion_comment_write: { labels: [egress], to: { args: [owner/repo, commentNodeID] } }
+
+    # Writes whose audience the call does not show
+    create_gist: { labels: [egress] }
+    update_gist: { labels: [egress] }
+    create_repository: { labels: [egress] }
+    fork_repository: { labels: [egress] }
+    projects_write: { labels: [egress] }
+
+    # No text leaves with these
+    update_pull_request_branch: allow
+    request_copilot_review: allow
+    dismiss_notification: allow
+    mark_all_notifications_read: allow
+    manage_notification_subscription: allow
+    manage_repository_notification_subscription: allow
+
+    # Live secrets, workflow runs with their credentials, and settings that protect a repository
+    get_secret_scanning_alert: deny
+    list_secret_scanning_alerts: deny
+    update_secret_scanning_alert: deny
+    update_code_scanning_alert: deny
+    update_dependabot_alert: deny
+    actions_run_trigger: deny
+    create_repository_ruleset: deny
+    custom_properties_write: deny

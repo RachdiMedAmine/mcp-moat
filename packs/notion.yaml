@@ -1,0 +1,37 @@
+# A Notion workspace.
+# Reviewed against @notionhq/notion-mcp-server 2.6.2 (24 tools).
+#
+# Pages are private, and guests and colleagues write in them. A page may also be shared with
+# guests or published on the web, and a call does not show which, so every write is egress and
+# no destination is trusted.
+notion:
+  command: [npx, -y, '@notionhq/notion-mcp-server@2.6.2']
+  env: [NOTION_TOKEN]
+  tools:
+    API-post-search: { labels: [untrusted, private] }
+    API-retrieve-a-page: { labels: [untrusted, private] }
+    API-retrieve-page-markdown: { labels: [untrusted, private] }
+    API-retrieve-a-page-property: { labels: [untrusted, private] }
+    API-retrieve-a-block: { labels: [untrusted, private] }
+    API-get-block-children: { labels: [untrusted, private] }
+    API-retrieve-a-comment: { labels: [untrusted, private] }
+    API-retrieve-a-database: { labels: [untrusted, private] }
+    API-retrieve-a-data-source: { labels: [untrusted, private] }
+    API-query-data-source: { labels: [untrusted, private] }
+    API-list-data-source-templates: { labels: [untrusted, private] }
+    API-get-user: { labels: [private] }
+    API-get-users: { labels: [private] }
+    API-get-self: { labels: [private] }
+
+    API-post-page: { labels: [egress] }
+    API-patch-page: { labels: [egress] }
+    API-update-page-markdown: { labels: [egress] }
+    API-patch-block-children: { labels: [egress] }
+    API-update-a-block: { labels: [egress] }
+    API-create-a-comment: { labels: [egress] }
+    API-create-a-data-source: { labels: [egress] }
+    API-update-a-data-source: { labels: [egress] }
+    # Moving a page under a shared one shares it.
+    API-move-page: { labels: [egress] }
+
+    API-delete-a-block: deny

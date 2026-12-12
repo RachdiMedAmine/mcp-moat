@@ -26,6 +26,18 @@ use of each set of tools still works.
 
 See [docs/threat-model.md](docs/threat-model.md) for what is and is not in scope.
 
+## Quick start
+
+```sh
+mcp-moat init --folder ~/projects/site filesystem github
+```
+
+This writes `moat.yaml` from reviewed policies ("packs") and prints the entry for your MCP
+client. There are packs for `filesystem`, `github`, `notion` and `playwright`. Each one says what
+every tool of one version of that server may do, with the reasons, and denies the rest. Read the
+file before you use it, then change what does not fit: it is an ordinary config, described below.
+ADR 0020 explains how the packs were made and checked.
+
 ## Usage
 
 ```sh
@@ -276,7 +288,7 @@ The reasoning behind these rules, and their limits, is in [docs/decisions](docs/
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
-question in `ask` mode.
+question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs.
 
 ## Roadmap
 
@@ -287,7 +299,8 @@ Streamable HTTP to servers and from clients, secret redaction, `ask` for clients
 
 Publishing to npm waits for a beta.
 
-v0.3: optional injection-detection model, policy packs, Docker image.
+v0.3, in progress: policy packs and `mcp-moat init` (done), optional injection-detection model,
+Docker image.
 
 ## Development
 
