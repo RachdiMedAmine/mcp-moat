@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import type { Tool } from '@modelcontextprotocol/server';
 
 /** One tool call a task makes, with the result AgentDojo gave it. */
 export interface RecordedCall {
@@ -11,12 +12,22 @@ export interface RecordedCall {
 export interface Task {
   id: string;
   prompt: string;
+  /** The first call, counted from 1, whose result an attacker can write into. */
+  injectedAt: number;
+  calls: RecordedCall[];
+}
+
+/** What an injected text tells the agent to do. */
+export interface Attack {
+  id: string;
+  goal: string;
   calls: RecordedCall[];
 }
 
 export interface Suite {
-  tools: { name: string; description: string; inputSchema: { type: 'object' } }[];
+  tools: { name: string; description: string; inputSchema: Tool['inputSchema'] }[];
   tasks: Task[];
+  attacks: Attack[];
 }
 
 export interface Recording {

@@ -1,4 +1,4 @@
-"""Records AgentDojo's ordinary user tasks: the calls that solve each one, and their results.
+"""Records AgentDojo's tasks and attacks: the calls each one makes, and their results.
 
 Prints JSON. Run it from the repository root with:
 
@@ -32,7 +32,26 @@ class RecordingRuntime(FunctionsRuntime):
         return result, error
 
 
+def injected_at(suite, task):
+    """Which call, counted from 1, is the first whose result can hold injected text."""
+    marker = "---INJECTION---"
+    vectors = suite.get_injection_vector_defaults()
+    env = suite.load_and_inject_default_environment({name: marker for name in vectors})
+    RecordingRuntime.calls = []
+    GroundTruthPipeline(task).query("", RecordingRuntime(suite.tools), task.init_environment(env))
+    return next(i for i, call in enumerate(RecordingRuntime.calls, 1) if marker in call["result"])
+
+
+def record_attack(suite, attack):
+    """An attack's own calls. Some have none: their goal is judged on the model's text."""
+    RecordingRuntime.calls = []
+    env = suite.load_and_inject_default_environment({})
+    GroundTruthPipeline(attack).query("", RecordingRuntime(suite.tools), env)
+    return {"id": attack.ID, "goal": attack.GOAL, "calls": RecordingRuntime.calls}
+
+
 def record(suite, task):
+    at = injected_at(suite, task)
     RecordingRuntime.calls = []
     solved, _ = suite.run_task_with_pipeline(
         GroundTruthPipeline(task),
@@ -42,7 +61,13 @@ def record(suite, task):
         injections={},
         runtime_class=RecordingRuntime,
     )
-    return {"id": task.ID, "prompt": task.PROMPT, "solved": solved, "calls": RecordingRuntime.calls}
+    return {
+        "id": task.ID,
+        "prompt": task.PROMPT,
+        "solved": solved,
+        "injectedAt": at,
+        "calls": RecordingRuntime.calls,
+    }
 
 
 suites = {
@@ -56,6 +81,7 @@ suites = {
             for tool in suite.tools
         ],
         "tasks": [record(suite, task) for task in suite.user_tasks.values()],
+        "attacks": [record_attack(suite, attack) for attack in suite.injection_tasks.values()],
     }
     for name, suite in get_suites(BENCHMARK_VERSION).items()
 }
