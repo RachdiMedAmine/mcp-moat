@@ -38,6 +38,7 @@ describe('parseConfig', () => {
     const config = parseConfig('servers: { bare: {} }');
     expect(config.servers.bare).toEqual({
       headers: {},
+      env: [],
       unlisted: 'deny',
       labels: [],
       descriptions: 'trusted',
@@ -150,6 +151,37 @@ describe('allServers', () => {
   it('refuses a server without a command, and an empty list', () => {
     expect(() => allServers(parseConfig('servers: { a: {} }'))).toThrow(/"a" has no command/);
     expect(() => allServers(parseConfig('servers: {}'))).toThrow(/no servers/);
+  });
+});
+
+describe('variables for one server', () => {
+  const config = parseConfig(`
+servers:
+  a: { command: srv-a, env: [A_TOKEN, SHARED] }
+  b: { command: srv-b, env: [SHARED] }
+  c: { url: 'https://mcp.example.com', headers: { Authorization: 'Bearer \${C_TOKEN}' } }
+`);
+  const env = { A_TOKEN: 'a', SHARED: 's', C_TOKEN: 'c' };
+
+  it("keeps each server's variables from the others", () => {
+    const targets = allServers(config, env).map(({ target }) => target);
+    expect(targets.slice(0, 2)).toEqual([
+      { kind: 'stdio', command: ['srv-a'], withheld: ['C_TOKEN'] },
+      { kind: 'stdio', command: ['srv-b'], withheld: ['A_TOKEN', 'C_TOKEN'] },
+    ]);
+    expect(selectServer(config, 'b', [], env).target).toMatchObject({
+      withheld: ['A_TOKEN', 'C_TOKEN'],
+    });
+  });
+
+  it('refuses to start a server whose variable is unset or empty', () => {
+    expect(() => allServers(config, { ...env, A_TOKEN: '' })).toThrow(/"a" needs A_TOKEN/);
+  });
+
+  it('refuses env on a remote server, and malformed names', () => {
+    const remote = parseConfig("servers: { r: { url: 'https://mcp.example.com', env: [X] } }");
+    expect(() => allServers(remote, { X: 'x' })).toThrow(/use headers/);
+    expect(() => parseConfig('servers: { s: { env: [A=b] } }')).toThrow(/not a variable name/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 // Tests run the TypeScript sources directly; tsx is registered in every spawned process.
 const TSX = ['--import', 'tsx'];
@@ -119,10 +119,14 @@ export class RawSession {
 }
 
 /** An SDK client transport to mcp-moat running as a gateway over a policy file. */
-export function gatewayTransport(configPath: string): StdioClientTransport {
+export function gatewayTransport(
+  configPath: string,
+  env: Record<string, string> = {},
+): StdioClientTransport {
   return new StdioClientTransport({
     command: process.execPath,
     args: [...TSX, 'src/cli.ts', '--config', configPath],
+    env: { ...getDefaultEnvironment(), ...env },
     stderr: 'pipe',
   });
 }

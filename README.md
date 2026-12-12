@@ -207,6 +207,8 @@ Tool rules:
 - `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
   argument contains spaces. In single-server mode it can also be given after `--`.
 - `url` replaces `command` for a remote server; `headers` go with it.
+- `env` lists the environment variables meant for a server, such as its token. The other servers
+  in the config do not receive them, and mcp-moat does not start if one is unset.
 - Server names are letters, digits and `-`.
 
 Where data goes:

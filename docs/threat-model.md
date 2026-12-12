@@ -80,6 +80,7 @@ read the environment of the user's processes.
 | A secret leaving through an egress call                                                | Egress calls whose arguments carry a known secret format are refused, or asked about                                                        | v0.2   |
 | A web page or another local program talking to a listening mcp-moat                    | Loopback only, a bearer token from the environment, and `Host`/`Origin` checks (ADR 0012)                                                   | v0.2   |
 | Server tokens leaking through the config, logs or the wrong server                     | Header values come from environment variables, are never logged, and are sent only to `https` URLs or this machine                          | v0.2   |
+| A token in the environment reaching servers it is not for                              | Variables listed under a server's `env`, or used in its `headers`, are kept from the other servers (ADR 0019)                               | v0.3   |
 | No record of what an agent did                                                         | Audit log of every decision; each entry includes the hash of the previous one, so edits and deletions are detectable (ADR 0010)             | v0.1   |
 
 The benchmark (`mcp-moat bench`) turns each row into a scenario with a malicious fake server,

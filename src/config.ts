@@ -78,6 +78,11 @@ const ServerConfig = z
     url: z.url({ protocol: /^https?$/ }).optional(),
     /** Headers sent to a remote server; `${NAME}` is replaced by that environment variable. */
     headers: z.record(z.string(), z.string()).default({}),
+    /**
+     * Environment variables meant for this server, such as its token. They must be set, and no
+     * other server in the config receives them.
+     */
+    env: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'not a variable name')).default([]),
     unlisted: z.enum(['allow', 'deny']).default('deny'),
     /** Labels that apply to everything the server offers, on top of per-tool labels. */
     labels: Labels.default([]),
@@ -213,7 +218,12 @@ export async function loadConfig(file: string): Promise<Config> {
 
 /** Where a server is: a command to start, or a remote URL with the headers to send it. */
 export type Target =
-  | { kind: 'stdio'; command: string[] }
+  | {
+      kind: 'stdio';
+      command: string[];
+      /** Variables that belong to other servers, left out of this one's environment. */
+      withheld?: string[];
+    }
   | { kind: 'http'; url: URL; headers: Record<string, string> };
 
 /**
@@ -236,9 +246,9 @@ export function selectServer(
     throw new ConfigError(`server "${name}" has a command or URL in the config and one after "--"`);
   }
   if (server.command === undefined && server.url === undefined && commandFromArgs.length > 0) {
-    return { server, target: { kind: 'stdio', command: commandFromArgs } };
+    return { server, target: commandTarget(config, name, server, commandFromArgs, env) };
   }
-  return { server, target: targetOf(name, server, env) };
+  return { server, target: targetOf(config, name, server, env) };
 }
 
 /** Every server with where it is, for gateway mode, where the config must name them all. */
@@ -248,10 +258,40 @@ export function allServers(
 ): { name: string; server: ServerConfig; target: Target }[] {
   const entries = Object.entries(config.servers);
   if (entries.length === 0) throw new ConfigError('the config lists no servers');
-  return entries.map(([name, server]) => ({ name, server, target: targetOf(name, server, env) }));
+  return entries.map(([name, server]) => ({
+    name,
+    server,
+    target: targetOf(config, name, server, env),
+  }));
 }
 
-function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): Target {
+function commandTarget(
+  config: Config,
+  name: string,
+  server: ServerConfig,
+  command: string[],
+  env: NodeJS.ProcessEnv,
+): Target {
+  const unset = server.env.filter((variable) => !env[variable]);
+  if (unset.length > 0) {
+    throw new ConfigError(`server "${name}" needs ${unset.join(', ')} in the environment`);
+  }
+  const withheld = Object.values(config.servers)
+    .flatMap((other) => [...other.env, ...Object.values(other.headers).flatMap(variablesIn)])
+    .filter((variable) => !server.env.includes(variable));
+  return {
+    kind: 'stdio',
+    command,
+    ...(withheld.length > 0 && { withheld: [...new Set(withheld)] }),
+  };
+}
+
+function targetOf(
+  config: Config,
+  name: string,
+  server: ServerConfig,
+  env: NodeJS.ProcessEnv,
+): Target {
   if (server.command !== undefined && server.url !== undefined) {
     throw new ConfigError(`server "${name}" has both a command and a URL`);
   }
@@ -259,10 +299,13 @@ function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): T
     if (Object.keys(server.headers).length > 0) {
       throw new ConfigError(`server "${name}" has headers but no URL to send them to`);
     }
-    return { kind: 'stdio', command: server.command };
+    return commandTarget(config, name, server, server.command, env);
   }
   if (server.url === undefined) {
     throw new ConfigError(`server "${name}" has no command or URL`);
+  }
+  if (server.env.length > 0) {
+    throw new ConfigError(`server "${name}" is remote and has no environment; use headers`);
   }
   const url = new URL(server.url);
   // Headers usually carry a token; over plain HTTP anyone on the path could read it.
@@ -286,12 +329,17 @@ function targetOf(name: string, server: ServerConfig, env: NodeJS.ProcessEnv): T
   return { kind: 'http', url, headers };
 }
 
+const VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+
+const variablesIn = (value: string) =>
+  [...value.matchAll(VARIABLE)].flatMap(([, variable]) => variable ?? []);
+
 function expandVariables(
   value: string,
   missing: (variable: string) => never,
   env: NodeJS.ProcessEnv,
 ): string {
-  return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, variable: string) => {
+  return value.replace(VARIABLE, (_, variable: string) => {
     const found = env[variable];
     return found === undefined || found === '' ? missing(variable) : found;
   });

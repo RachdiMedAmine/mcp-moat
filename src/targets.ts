@@ -7,7 +7,7 @@ import { serverTransport } from './stdio.js';
 export function openTarget(target: Target): Transport {
   if (target.kind === 'stdio') {
     const [executable = '', ...args] = target.command;
-    return serverTransport(executable, args);
+    return serverTransport(executable, args, target.withheld);
   }
   return new StreamableHTTPClientTransport(target.url, {
     requestInit: { headers: target.headers },
