@@ -139,21 +139,30 @@ export type Verification =
   | { intact: false; entries: number; line: number; problem: string };
 
 /**
- * Checks one log file's chain. It catches entries edited, removed or reordered anywhere but at
- * the end. A log cut short loses its `end` entry, which is reported, but cannot be told apart
- * from a process that stopped without closing it.
+ * An entry as it is stored. The chain is not signed (ADR 0010), so a whole file can be forged
+ * with valid hashes: readers treat every field as unknown rather than trusting its shape.
  */
-export function verifyAuditLog(source: string): Verification {
+export type StoredEntry = Record<string, unknown>;
+
+/**
+ * Reads one log file and checks its chain. It catches entries edited, removed or reordered
+ * anywhere but at the end. A log cut short loses its `end` entry, which is reported, but
+ * cannot be told apart from a process that stopped without closing it. `entries` holds the
+ * entries up to the first break only: nothing after it can be trusted.
+ */
+export function readAuditLog(source: string): {
+  entries: StoredEntry[];
+  verification: Verification;
+} {
   const lines = source.split('\n');
   if (lines.at(-1) === '') lines.pop();
+  const entries: StoredEntry[] = [];
   let prev = GENESIS;
   let closed = false;
   for (const [index, line] of lines.entries()) {
-    const broken = (problem: string): Verification => ({
-      intact: false,
-      entries: index,
-      line: index + 1,
-      problem,
+    const broken = (problem: string) => ({
+      entries,
+      verification: { intact: false as const, entries: index, line: index + 1, problem },
     });
     if (closed) return broken('entry after the end of the session');
     let parsed: unknown;
@@ -169,10 +178,15 @@ export function verifyAuditLog(source: string): Verification {
     if (entry.seq !== index) return broken(`expected entry ${String(index)}`);
     if (entry.prev !== prev) return broken('does not follow the entry before it');
     if (hash !== hashOf(entry)) return broken('its hash does not match its content');
+    entries.push(parsed as StoredEntry);
     prev = hash;
     closed = entry.event === 'end';
   }
-  return { intact: true, entries: lines.length, closed };
+  return { entries, verification: { intact: true, entries: lines.length, closed } };
+}
+
+export function verifyAuditLog(source: string): Verification {
+  return readAuditLog(source).verification;
 }
 
 export function verifyAuditFile(file: string): Verification {

@@ -14,6 +14,7 @@ import {
 } from './config.js';
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
+import { runLogsCommand } from './logs-command.js';
 import { listen, MIN_TOKEN_LENGTH, type SessionRunner } from './listen.js';
 import { runPinCommand } from './pin-command.js';
 import { PinError, PinGate, PinStore, pinsFileFor } from './pins.js';
@@ -57,6 +58,8 @@ async function main(argv: string[]): Promise<number> {
       return runPinCommand({ ...cli, log, version: version() });
     case 'audit':
       return runAuditCommand(cli.paths);
+    case 'logs':
+      return runLogsCommand(cli);
   }
 }
 

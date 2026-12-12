@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import type { LogsOptions } from './logs-command.js';
 
 /** Where to serve clients over Streamable HTTP instead of stdin and stdout. */
 export interface ListenAddress {
@@ -19,7 +20,8 @@ export type CliCommand =
   | { kind: 'gateway'; configPath: string; listen?: ListenAddress }
   | { kind: 'bench'; json: boolean }
   | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean }
-  | { kind: 'audit'; paths: string[] };
+  | { kind: 'audit'; paths: string[] }
+  | ({ kind: 'logs' } & LogsOptions);
 
 export class UsageError extends Error {}
 
@@ -28,6 +30,7 @@ export const USAGE = `Usage: mcp-moat --config <file> [--listen <host:port>]
        mcp-moat [--listen <host:port>] -- <server command> [args...]
        mcp-moat pin --config <file> [--server <name>] [--check]
        mcp-moat audit <log file or folder>...
+       mcp-moat logs (--config <file> | <log file or folder>...) [filters] [--json]
        mcp-moat bench [--json]
 
 With --config alone, mcp-moat starts every server in the policy file and
@@ -55,6 +58,14 @@ audit checks the hash chain of audit logs (by default in <config name>.audit
 beside the config) and exits with 1 if any entry was edited, removed or
 reordered.
 
+logs shows the entries of audit logs, oldest first across sessions, verifying
+each log as it reads it. Filters: --session <id or start of one>, --server
+<name>, --decision <forwarded|refused|asked|approved|declined|withheld|allowed>,
+--event <start|call|answer|observed|pinned|pin-change|end>, --since and
+--until <2026-12-12, 2026-12-12T09:30Z, or a span back from now: 30m, 12h, 7d>.
+With --json it prints the matching entries as stored, one per line. It exits
+with 1 if a log is broken; entries from the break on are not shown.
+
 bench runs the attack benchmark: fake malicious MCP servers, each attack run
 without and with mcp-moat. It exits with 1 if any result differs from what
 this version claims to stop.
@@ -64,7 +75,7 @@ Options:
   -s, --server <name>  Proxy only this server from the policy file
   -l, --listen <addr>  Serve clients over HTTP on host:port, e.g. 127.0.0.1:8931
       --check          With pin: show differences without pinning
-      --json           With bench: print the results as JSON
+      --json           With bench or logs: print JSON
   -h, --help           Show this help
   -v, --version        Show the version`;
 
@@ -72,6 +83,7 @@ export function parseCliArgs(argv: string[]): CliCommand {
   if (argv[0] === 'bench') return parseBenchArgs(argv.slice(1));
   if (argv[0] === 'pin') return parsePinArgs(argv.slice(1));
   if (argv[0] === 'audit') return parseAuditArgs(argv.slice(1));
+  if (argv[0] === 'logs') return parseLogsArgs(argv.slice(1));
 
   // Everything after the first "--" belongs to the server, even flags that look like ours.
   const separator = argv.indexOf('--');
@@ -189,4 +201,45 @@ function parseAuditArgs(argv: string[]): CliCommand {
   if (parsed.values.help) return { kind: 'help' };
   if (parsed.positionals.length === 0) throw new UsageError('audit needs a log file or folder');
   return { kind: 'audit', paths: parsed.positionals };
+}
+
+function parseLogsArgs(argv: string[]): CliCommand {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      options: {
+        config: { type: 'string', short: 'c' },
+        session: { type: 'string' },
+        server: { type: 'string', short: 's' },
+        decision: { type: 'string' },
+        event: { type: 'string' },
+        since: { type: 'string' },
+        until: { type: 'string' },
+        json: { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
+      strict: true,
+      allowPositionals: true,
+    });
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+  const { values, positionals } = parsed;
+  if (values.help) return { kind: 'help' };
+  if (values.config === undefined && positionals.length === 0) {
+    throw new UsageError('logs needs --config or a log file or folder');
+  }
+  return {
+    kind: 'logs',
+    configPath: values.config,
+    paths: positionals,
+    json: values.json ?? false,
+    session: values.session,
+    server: values.server,
+    decision: values.decision,
+    event: values.event,
+    since: values.since,
+    until: values.until,
+  };
 }

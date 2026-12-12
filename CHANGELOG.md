@@ -35,6 +35,10 @@ All notable changes are listed here. The format follows
   token from `MCP_MOAT_TOKEN`, Host and Origin checks, and one moat session per client
   session.
 
+- `mcp-moat logs` shows audit log entries oldest first across sessions, verifying each log
+  as it reads it, with filters by session, server, decision, event and time, and `--json`
+  (ADR 0013).
+
 ### Changed
 
 - Moved from `@modelcontextprotocol/sdk` 1.x to the v2 packages, `@modelcontextprotocol/server`

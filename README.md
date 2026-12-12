@@ -104,6 +104,17 @@ entry carries the hash of the one before it, so editing or removing an entry is 
 mcp-moat audit moat.audit/
 ```
 
+To read them, oldest first across every session:
+
+```sh
+mcp-moat logs --config moat.yaml                          # everything
+mcp-moat logs --config moat.yaml --decision refused --since 1d
+mcp-moat logs moat.audit/ --server github --json | jq .   # entries as stored
+```
+
+`logs` verifies each log as it reads it and leaves out anything after a break. Other filters:
+`--session`, `--event`, `--until` (ADR 0013).
+
 Arguments are logged as a SHA-256 digest, so the log does not collect the secrets passed to
 tools. If the log cannot be written, mcp-moat refuses calls rather than run unrecorded.
 
@@ -198,12 +209,12 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP.
 ## Roadmap
 
 Done: stdio proxy and gateway, tool allow/deny and argument rules, session tracking with
-block, ask and log modes, tool pinning, hash-chained audit log, attack benchmark, Streamable
-HTTP to servers and from clients.
+block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat logs`, attack benchmark,
+Streamable HTTP to servers and from clients.
 
 Still for v0.1: npm publish.
 
-v0.2: secret redaction, `mcp-moat logs`, benchmark results that include
+v0.2: secret redaction, benchmark results that include
 other gateways, `ask` for clients on the 2026-07-28 protocol.
 
 v0.3: optional injection-detection model, policy packs, Docker image.

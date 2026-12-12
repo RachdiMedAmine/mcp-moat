@@ -50,6 +50,29 @@ describe('parseCliArgs', () => {
     }
   });
 
+  it('reads logs from a config or from paths, with filters', () => {
+    expect(
+      parseCliArgs(['logs', '--config', 'moat.yaml', '--decision', 'refused', '--since', '1d']),
+    ).toEqual({
+      kind: 'logs',
+      configPath: 'moat.yaml',
+      paths: [],
+      json: false,
+      session: undefined,
+      server: undefined,
+      decision: 'refused',
+      event: undefined,
+      since: '1d',
+      until: undefined,
+    });
+    expect(parseCliArgs(['logs', 'a.audit', 'b.jsonl', '--json'])).toMatchObject({
+      paths: ['a.audit', 'b.jsonl'],
+      json: true,
+    });
+    expect(() => parseCliArgs(['logs'])).toThrow(/--config or a log/);
+    expect(() => parseCliArgs(['logs', 'x', '--tail'])).toThrow(UsageError);
+  });
+
   it('pins tools from a config, optionally for one server or as a check', () => {
     expect(parseCliArgs(['pin', '--config', 'moat.yaml'])).toEqual({
       kind: 'pin',
