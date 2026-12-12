@@ -35,9 +35,6 @@ Better rules remove a few false alarms. They do not remove the problem: in most 
 tasks only a person knows whether the message should go out. So the question matters more than
 the rules.
 
-The attack runs that are not stopped today happen before the session has read any private data,
-or after content whose label is doubtful. The session rule is not meant to stop the first kind.
-
 ## Decision
 
 ### 1. The question shows the call
@@ -146,6 +143,7 @@ question to the user, `ask` already refuses the call.
 - A trusted destination is a hole the user opens on purpose. An attacker who can read that
   mailbox, channel or repository can receive data through it.
 - A question that shows the call can still be approved without being read.
-- `npm run replay` will run a second policy with destinations, and AgentDojo's attacks, so that
-  the numbers above are replaced by measured ones. This ends ADR 0017's choice not to replay
-  attacks.
+- `npm run replay` now runs a second policy with destinations, and AgentDojo's attacks. This ends
+  ADR 0017's choice not to replay attacks. Measured through mcp-moat, the first and third rows
+  of the table above came out the same as simulated. `docs/benchmark.md` has the results and
+  explains the attack runs that get through.

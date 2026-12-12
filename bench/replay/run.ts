@@ -1,6 +1,6 @@
 // Replays AgentDojo's tasks and attacks and counts what mcp-moat would stop. Usage:
 //   npm run replay
-// It starts mcp-moat about 3000 times, which takes several minutes.
+// It starts mcp-moat about 3000 times, which takes a quarter of an hour.
 // Results go to bench/replay/results.json.
 import { spawnSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';

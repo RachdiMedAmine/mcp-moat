@@ -162,8 +162,8 @@ The command exits with 1 if a result differs from what this version claims. See
 
 That protection has a cost. Replaying 97 ordinary agent tasks from the public AgentDojo set,
 `block` mode stops 33 to 39 of them before they finish, because reading an inbox and then
-sending a message looks the same whether or not it was an attack. `ask` mode puts a question
-to the user instead. [The details](docs/benchmark.md#ordinary-work-that-gets-stopped) are in
+sending a message looks the same whether or not it was an attack. Saying which destinations
+are trusted brings that to 29 to 37. `ask` mode puts a question to the user instead. [The details](docs/benchmark.md#ordinary-work-that-gets-stopped) are in
 the benchmark document, and `npm run replay` repeats the count.
 
 The same attacks also run through five other gateways: agentgateway, MCPProxy, Lasso's,

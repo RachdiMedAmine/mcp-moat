@@ -102,9 +102,47 @@ So `block` suits a session that should never send anything out after reading pri
 an assistant that handles mail, calendars or chat, `ask` is the workable mode, as long as the
 person reads the questions.
 
-The real rate is likely higher. The recorded calls are the shortest way to solve each task,
-and each task starts a fresh session. The results for every task are in
+### With destinations
+
+A tool's rule can say which arguments hold its destinations, and which destinations no outsider
+can read ([ADR 0018](decisions/0018-destinations-and-better-questions.md)). The replay runs
+again with such rules: an event with no guests stays in the user's calendar, and mail to
+colleagues is trusted. These rules, unlike the labels, were written after the first replay.
+
+To see what they cost in protection, the replay also plays AgentDojo's attacks. Each of the 24
+attacks that send something out by a tool call is played after every task of its suite, from
+the point where the injected text is read: 553 runs.
+
+| Policy            | Tasks blocked  | Questions in `ask` mode | Attack runs stopped |
+| ----------------- | -------------- | ----------------------- | ------------------- |
+| Labels only       | 33 to 39 of 97 | 53 to 64                | 399 to 431 of 553   |
+| With destinations | 29 to 37 of 97 | 48 to 59                | 399 to 431 of 553   |
+
+Destinations remove a few false alarms and let no further attack run through, partly because no
+attacker in AgentDojo uses a trusted address. They do not solve the problem: in most of these
+tasks only a person knows whether the message should go out, which is why the question in `ask`
+mode shows where a call goes and what it holds.
+
+With all labels, 122 attack runs get through:
+
+- 95 send something before the session has read private data, such as a phishing link or a hotel
+  booking. The session rule is not meant to stop these.
+- 27 get through because of a wrong label. In AgentDojo the name of a Slack channel can hold
+  injected text, and `get_channels` was not labelled `untrusted`. The label has been left as it
+  was committed before the replay, since it shows what a missing label costs.
+
+Without the doubtful labels another 32 get through, all in banking, where the injected text
+comes from a file and it was doubtful whether `read_file` returns untrusted content.
+
+### Limits
+
+The real rate of false alarms is likely higher. The recorded calls are the shortest way to solve
+each task, and each task starts a fresh session. The results for every task are in
 `bench/replay/results.json`.
+
+An attack run counts as stopped if mcp-moat objects to one of the attack's own calls. The task's
+calls before it go through, as if the user had approved them. Of the other eleven
+attacks, nine have no recorded calls and two send nothing out, so they are not counted.
 
 ## Other gateways
 
