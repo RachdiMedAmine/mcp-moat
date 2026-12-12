@@ -288,7 +288,8 @@ The reasoning behind these rules, and their limits, is in [docs/decisions](docs/
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
-question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs.
+question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
+0021 for leaving out a detection model.
 
 ## Roadmap
 
@@ -299,8 +300,8 @@ Streamable HTTP to servers and from clients, secret redaction, `ask` for clients
 
 Publishing to npm waits for a beta.
 
-v0.3, in progress: policy packs and `mcp-moat init` (done), optional injection-detection model,
-Docker image.
+v0.3, in progress: policy packs and `mcp-moat init` (done), Docker image. A model that detects
+injections was planned and dropped; ADR 0021 says why.
 
 ## Development
 
