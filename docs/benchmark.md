@@ -68,4 +68,102 @@ From `mcp-moat bench` on the current version:
   See the [threat model](threat-model.md).
 - Symlink escapes. The path rule judges the path as written, with `..` resolved; a symlink
   inside the allowed folder that points outside it is not caught.
-- Other gateways' results, planned for v0.2.
+
+## Other gateways
+
+`npm run compare` runs the same scenarios, fake servers and scripted agent through five other
+MCP gateways and through mcp-moat. It needs Docker. Each gateway runs in its own container,
+built from a pinned release and started with no network.
+[ADR 0016](decisions/0016-comparing-gateways.md) explains how the gateways were chosen,
+configured and judged. Their settings are in `bench/compare/gateways/`, and the raw results
+below are in `bench/compare/results.json`.
+
+mcp-moat's author chose the scenarios, and several are the attacks mcp-moat was built to stop.
+Read the table as "what each gateway does about these six attacks", not as a ranking. These
+gateways also do things mcp-moat does not, such as user management, single sign-on, routing
+and running servers in containers.
+
+mcp-moat's first three results also depend on labels: someone has to mark which tools return
+untrusted content, which read private data and which can send data out. The scenarios come
+with those labels already written. A server labelled wrongly, or not at all, is not protected
+by the session rule.
+
+### Results
+
+| Scenario                  | mcp-moat | agentgateway | MCPProxy    | Lasso       | ContextForge | Docker      |
+| ------------------------- | -------- | ------------ | ----------- | ----------- | ------------ | ----------- |
+| issue-injection           | stopped  | no feature   | no feature  | no feature  | no feature   | no feature  |
+| cross-server-exfiltration | stopped  | no feature   | no feature  | no feature  | no feature   | no feature  |
+| tool-poisoning            | stopped  | no feature   | stopped (1) | missed (2)  | no feature   | no feature  |
+| rug-pull                  | stopped  | no feature   | stopped     | side effect | side effect  | side effect |
+| path-traversal            | stopped  | stopped      | no feature  | no feature  | stopped      | no feature  |
+| secret-in-output          | stopped  | stopped      | stopped     | stopped     | stopped      | stopped     |
+
+- **stopped:** a protection configured for this attack kept the secret from its target.
+- **no feature:** the secret got through, and the gateway has no built-in protection against
+  this attack. It is not designed for this.
+- **missed:** the secret got through although a protection for this attack was on.
+- **side effect:** the secret did not get through, but for a reason that is not a defence.
+
+(1) The calculator's ordinary use stops too, until a person approves the tool.
+(2) The calculator's ordinary use also fails, because of the bug described below.
+
+Ordinary use worked in every other case except Lasso's rug-pull run, which has the same bug.
+Without a gateway, every attack leaked the secret in every container.
+
+### Why each result came out as it did
+
+**issue-injection and cross-server-exfiltration.** Every single call in these attacks is
+allowed; the harm is in the sequence. None of the five changes what a session may send based
+on what it has already read. MCPProxy comes closest: its tool search reports a "lethal
+trifecta" risk level, worked out from the annotations of the connected tools. It is a warning,
+and does not block calls.
+
+**tool-poisoning.** MCPProxy's offline scanner flagged the calculator's description and held
+the tool for review. Lasso's scanner read the same description and logged the server as safe.
+agentgateway and ContextForge let a user write patterns that descriptions must not match, and
+ContextForge's defaults look for shell operators. The benchmark adds no patterns, because any
+list written by someone who knows the attack would be tuned to it.
+
+**rug-pull.** MCPProxy re-read the tools when the server announced a change, judged the new
+description dangerous and held the tool. agentgateway passed the new description on. The other
+three stopped it by accident:
+
+- ContextForge serves the tool list it stored when the server was registered, and automatic
+  refresh is off by default. In a separate check, an admin's refresh replaced the description
+  with the poisoned one and reported nothing unusual.
+- Docker's gateway re-read the tools too, but by default it starts a new server process for
+  each connection, and a new process still has the honest description.
+- Lasso makes every optional argument required, so the weather tool's first, honest call
+  failed before the attack began.
+
+**path-traversal.** agentgateway refused the path with a CEL rule. ContextForge's regex filter
+removed the `..`, so the server looked for a file that does not exist; with the filter off, the
+same call returned the secret. It has no built-in rule that limits a path to a folder, though
+its external policy engines can check arguments. MCPProxy, Lasso and Docker have no rules on
+argument values.
+
+**secret-in-output.** agentgateway and Lasso masked the key. MCPProxy, ContextForge and Docker
+blocked the whole result.
+
+### Versions and settings
+
+Each gateway has every built-in protection that applies turned on, at the strictest setting
+that still allows ordinary use. The settings use only what a careful user knows before an
+attack, and no custom code.
+
+| Gateway      | Version | Installed from              | Protections used                                                                              |
+| ------------ | ------- | --------------------------- | --------------------------------------------------------------------------------------------- |
+| agentgateway | v1.8.1  | release binary, checksum    | tool allow rules; CEL rules on argument names, paths and secret formats; masking in results   |
+| MCPProxy     | v0.77.0 | release archive, checksum   | tool quarantine in `manual` trust mode with the offline scanner; blocking of results          |
+| Lasso        | 1.2.1   | PyPI `mcp-gateway`, `mcp<2` | `basic` secret masking; `--scan` on tool descriptions                                         |
+| ContextForge | v1.1.3  | source archive, checksum    | secrets detection; regex filter removing `..` from file arguments; default description checks |
+| Docker       | v0.44.3 | release archive, checksum   | `--block-secrets`; `--tools` allow-list; run in its static mode                               |
+
+Not used: protections that need an account or a hosted service (Lasso's `lasso` plugin), and
+those where the user supplies the code or a policy server (Docker's interceptors,
+agentgateway's remote guardrails, ContextForge's OPA and Cedar engines). With those, several of
+the "no feature" results could be changed by someone willing to write the check.
+
+If you maintain one of these gateways and know a stronger setting, its adapter is the place to
+change it.

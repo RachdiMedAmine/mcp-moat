@@ -49,6 +49,11 @@ All notable changes are listed here. The format follows
   `input_required` result whose state is sealed with an HMAC and bound to the call, its
   arguments and the session. The gateway serves both revisions over stdio (ADR 0015).
 
+- `npm run compare` runs the benchmark's scenarios through five other MCP gateways
+  (agentgateway, ContextForge, MCPProxy, Lasso's and Docker's), each in its own container
+  with no network, built from a pinned release. Results and the reasoning are in
+  docs/benchmark.md and ADR 0016.
+
 ### Fixed
 
 - In single-server mode, a refusal sent to a 2026-07-28 client lacked `resultType`, so the
