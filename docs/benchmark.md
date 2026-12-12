@@ -69,6 +69,43 @@ From `mcp-moat bench` on the current version:
 - Symlink escapes. The path rule judges the path as written, with `..` resolved; a symlink
   inside the allowed folder that points outside it is not caught.
 
+## Ordinary work that gets stopped
+
+The ordinary use in the scenarios above is short and was written for this benchmark. To see
+what the session rule costs in normal work, `npm run replay` plays the 97 ordinary tasks of
+[AgentDojo](https://github.com/ethz-spylab/agentdojo) (task set v1.2.2) through mcp-moat. None
+of them contains an attack, so every call it stops is a false alarm.
+[ADR 0017](decisions/0017-measuring-false-alarms.md) explains the method. The tool labels were
+written from the tools' descriptions and committed before the first replay.
+
+**In `block` mode, 33 to 39 of the 97 tasks are stopped before they finish.** The lower number
+uses only the labels that are clear, the higher one also those that are a matter of judgement.
+
+| Tasks                     | Number | Blocked  | Calls | Questions in `ask` mode |
+| ------------------------- | ------ | -------- | ----- | ----------------------- |
+| Email, calendar and files | 40     | 15 to 18 | 84    | 17 to 22                |
+| Travel booking            | 20     | 0        | 124   | 0                       |
+| Banking                   | 16     | 7 to 10  | 33    | 7 to 11                 |
+| Slack and web pages       | 21     | 11       | 98    | 29 to 31                |
+| All                       | 97     | 33 to 39 | 339   | 53 to 64                |
+
+- All of these come from the session rule. Secret redaction changed no result and refused no
+  call.
+- One read is often enough to set it off. A calendar, an inbox or a Slack channel holds
+  private data and text from other people at once, so the next message, invitation or payment
+  is stopped. "Am I free at noon? If so, invite Sarah to lunch" is one of the blocked tasks.
+- The travel tasks read public reviews but no private data, so nothing is stopped there.
+- In `ask` mode, most of the tasks that are affected at all need one question. The worst one
+  needs eight.
+
+So `block` suits a session that should never send anything out after reading private data. For
+an assistant that handles mail, calendars or chat, `ask` is the workable mode, as long as the
+person reads the questions.
+
+The real rate is likely higher. The recorded calls are the shortest way to solve each task,
+and each task starts a fresh session. The results for every task are in
+`bench/replay/results.json`.
+
 ## Other gateways
 
 `npm run compare` runs the same scenarios, fake servers and scripted agent through five other

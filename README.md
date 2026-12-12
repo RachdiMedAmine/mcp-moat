@@ -160,6 +160,12 @@ script that does what the injected text asks. Current results:
 The command exits with 1 if a result differs from what this version claims. See
 [docs/benchmark.md](docs/benchmark.md) for the scenarios and what the benchmark cannot show.
 
+That protection has a cost. Replaying 97 ordinary agent tasks from the public AgentDojo set,
+`block` mode stops 33 to 39 of them before they finish, because reading an inbox and then
+sending a message looks the same whether or not it was an attack. `ask` mode puts a question
+to the user instead. [The details](docs/benchmark.md#ordinary-work-that-gets-stopped) are in
+the benchmark document, and `npm run replay` repeats the count.
+
 The same attacks also run through five other gateways: agentgateway, MCPProxy, Lasso's,
 IBM ContextForge and Docker's. All five keep a leaked key out of the agent's context. None
 stops the two attacks that work by combining allowed calls, which is the case mcp-moat is
@@ -238,7 +244,8 @@ Session rules:
 The reasoning behind these rules, and their limits, is in [docs/decisions](docs/decisions):
 0003 for tool rules, 0004 for session tracking, 0005 for gateway mode, 0008 for untrusted
 descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for redaction,
-0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways.
+0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
+count of false alarms.
 
 ## Roadmap
 
@@ -247,7 +254,7 @@ block, ask and log modes, tool pinning, hash-chained audit log and `mcp-moat log
 Streamable HTTP to servers and from clients, secret redaction, `ask` for clients on the
 2026-07-28 revision, benchmark results that include five other gateways.
 
-Still for v0.1: npm publish.
+Publishing to npm waits for a beta.
 
 v0.3: optional injection-detection model, policy packs, Docker image.
 

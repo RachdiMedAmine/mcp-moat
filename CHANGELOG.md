@@ -53,6 +53,8 @@ All notable changes are listed here. The format follows
   (agentgateway, ContextForge, MCPProxy, Lasso's and Docker's), each in its own container
   with no network, built from a pinned release. Results and the reasoning are in
   docs/benchmark.md and ADR 0016.
+- `npm run replay` plays the 97 ordinary tasks of AgentDojo through mcp-moat and counts how many
+  it would stop (ADR 0017).
 
 ### Fixed
 
