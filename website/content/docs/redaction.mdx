@@ -1,0 +1,40 @@
+---
+title: Secret redaction
+description: Known secret formats are cut from results, and refused on the way out.
+---
+
+Secrets in what servers send back are replaced with `[redacted:<kind>]` before the client sees them.
+That covers tool results, resources, prompts, errors and log messages. A call labelled `egress` whose
+arguments carry a secret is refused.
+
+It works without any configuration.
+
+## What it recognises
+
+AWS, GitHub, GitLab, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs, private keys, and
+passwords in URLs.
+
+<Callout type="warn" title="Only known formats are found">
+  A plain password, an unknown token, or a secret that is encoded or split in two still gets
+  through.
+</Callout>
+
+## Settings
+
+```yaml
+redaction:
+  results: redact # or log, or off
+  arguments: block # or ask, log, off
+  disable: [jwt]
+  patterns:
+    acme-key: 'acme_[0-9a-f]{32}'
+```
+
+| Key         | Default  | Meaning                                                   |
+| ----------- | -------- | --------------------------------------------------------- |
+| `results`   | `redact` | What happens to a secret in something a server sends back |
+| `arguments` | `block`  | What happens to an `egress` call that carries one         |
+| `disable`   | none     | Built-in kinds to ignore                                  |
+| `patterns`  | none     | Your own formats, as regular expressions                  |
+
+A server whose job is to hand out secrets can be left out with `redaction: off` on that server.

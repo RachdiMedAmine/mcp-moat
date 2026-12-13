@@ -53,3 +53,6 @@ A version cannot be replaced once it is on npm. If something is wrong, run
   `true`.
 - **Make the image public** in the settings of the `mcp-moat` package on GitHub. New packages are
   private.
+- **Publish the website:** in the repository's settings, under Pages, choose GitHub Actions as the
+  source. Then run the Website workflow by hand from `main`. Do the second step again whenever the
+  site should change.

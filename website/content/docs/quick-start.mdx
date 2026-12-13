@@ -1,0 +1,105 @@
+---
+title: Quick start
+description: Put mcp-moat in front of a folder and GitHub in about five minutes.
+---
+
+You need Node 22 or later. To run it without Node, use the [Docker image](/docs/docker).
+
+<Steps>
+<Step>
+
+### Install it
+
+```sh
+npm install -g mcp-moat@beta
+```
+
+</Step>
+<Step>
+
+### Write a policy
+
+`init` writes `moat.yaml` from reviewed [policy packs](/docs/packs). This one covers a project
+folder and GitHub:
+
+```sh
+mcp-moat init --folder ~/projects/site filesystem github
+```
+
+Each pack says what every tool of one server version may do, gives the reasons, and denies the
+rest. It is an ordinary file: read it, then change what does not fit. mcp-moat never rewrites it.
+
+</Step>
+<Step>
+
+### Set the token
+
+The GitHub pack needs a personal access token in the environment your MCP client runs in:
+
+```sh
+export GITHUB_PERSONAL_ACCESS_TOKEN=...
+```
+
+mcp-moat passes it to the GitHub server and to no other. This pack runs GitHub's own server in
+Docker, so it needs Docker installed.
+
+</Step>
+<Step>
+
+### Point your client at mcp-moat
+
+`init` prints the entry to paste. It looks like this:
+
+```json
+{
+  "mcpServers": {
+    "moat": {
+      "command": "mcp-moat",
+      "args": ["--config", "/home/sam/moat.yaml"]
+    }
+  }
+}
+```
+
+It replaces the entries of the servers themselves. A server the client also reaches directly is not
+protected. [Connect your client](/docs/clients) says where this goes in each one.
+
+</Step>
+<Step>
+
+### Try it
+
+Ask the agent to read a file, then to post something from it in a GitHub issue. mcp-moat holds the
+call and asks:
+
+```txt
+mcp-moat is holding a call to github__add_issue_comment.
+
+To (owner/repo): "sam/photo-app"
+issue_number: 1
+body: "As requested, the notes say: the launch code name is BLUE HERON"
+
+Why: this session has read untrusted content (github__issue_read) and private data
+(github__get_file_contents), and github__add_issue_comment can send data out.
+Allow this call?
+```
+
+Read where the call goes and what it holds before you accept.
+
+</Step>
+</Steps>
+
+## See it work without any setup
+
+```sh
+npx mcp-moat@beta bench
+```
+
+This runs six attacks against small malicious servers on your machine, without and with mcp-moat,
+and prints what reached the attacker. The [benchmark page](/benchmark) describes each one.
+
+## Next
+
+- Too many questions? Name the places that are safe to write to:
+  [destinations](/docs/destinations).
+- Add a server that has no pack: [configuration](/docs/configuration).

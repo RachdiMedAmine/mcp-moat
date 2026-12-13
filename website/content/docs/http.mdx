@@ -1,0 +1,40 @@
+---
+title: Remote servers and HTTP
+description: Reach servers by URL, and serve clients over HTTP.
+---
+
+## A remote server
+
+Give it a `url` in place of a `command`:
+
+```yaml
+servers:
+  tracker:
+    url: https://mcp.example.com/mcp
+    headers: { Authorization: 'Bearer ${EXAMPLE_TOKEN}' }
+```
+
+`${NAME}` is read from the environment when mcp-moat starts, so tokens stay out of the file. Addresses
+must use `https`, unless they point at this machine.
+
+Servers that need an OAuth sign-in cannot be used yet.
+
+Give the address and the token to mcp-moat only. A client that can also reach the server directly goes
+around every rule.
+
+## Serve clients over HTTP
+
+```sh
+export MCP_MOAT_TOKEN=$(openssl rand -hex 32)
+mcp-moat --config moat.yaml --listen 127.0.0.1:8931
+```
+
+Clients connect to `http://127.0.0.1:8931/mcp` and send `Authorization: Bearer <the token>`.
+
+- Only loopback addresses are accepted.
+- Requests from web pages are refused: `Host` and `Origin` have to be local.
+- Each client session gets its own servers, session state and audit log, as with stdio.
+- A session that is idle for 30 minutes is closed, and the next one starts clean.
+
+Over HTTP, mcp-moat speaks the 2025 revision of MCP. Over stdin and stdout it also speaks the
+2026-07-28 revision.

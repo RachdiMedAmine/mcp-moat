@@ -1,0 +1,65 @@
+---
+title: Policy packs
+description: Reviewed starting policies for four servers.
+---
+
+The session rule is only as good as the labels. A pack gives you labels that have already been
+worked out, tool by tool, for one version of a server.
+
+```sh
+mcp-moat init --folder ~/projects/site filesystem github
+```
+
+| Pack         | Server                                    | Reviewed version |
+| ------------ | ----------------------------------------- | ---------------- |
+| `filesystem` | `@modelcontextprotocol/server-filesystem` | 2.4.3, 16 tools  |
+| `github`     | `github-mcp-server`, in Docker            | 2.3.0, 94 tools  |
+| `notion`     | `@notionhq/notion-mcp-server`             | 2.6.2, 24 tools  |
+| `playwright` | `@playwright/mcp`                         | 0.0.87, 25 tools |
+
+`init` refuses to overwrite a file. Give another name with `--config`. Packs start in `ask` mode.
+
+## What each one decides
+
+**filesystem.** Reads one folder and writes nothing. Files are private, and they also hold text from
+other people: downloads, dependencies, documents someone sent. Reading one counts as both.
+
+**github.** One tool reads public and private repositories alike, so reading counts as untrusted and
+private. Anything that writes to GitHub is a way out.
+
+**notion.** Pages are private, and guests write in them. A page may also be published on the web, and
+a call does not show which, so every write is a way out.
+
+**playwright.** A browser without logins. Every page is untrusted, and opening an address can carry
+data to whoever runs the site. If you remove `--isolated` and sign in somewhere, change the server's
+labels to `[untrusted, private]`.
+
+## Moving to a newer server version
+
+Packs name the server's version, and tools a pack does not list are denied. After you change the
+version, and before you allow new tools:
+
+```sh
+mcp-moat pin --config moat.yaml --check
+```
+
+This lists the tools that changed or are new. Decide on each. See [pinning](/docs/pinning).
+
+## A server without a pack
+
+Start with nothing allowed, and add one tool at a time:
+
+```yaml
+servers:
+  tickets:
+    command: [npx, -y, some-ticket-server@1.2.3]
+    env: [TICKETS_TOKEN]
+    descriptions: untrusted
+    tools:
+      read_ticket: { labels: [untrusted, private] }
+      reply_to_ticket: { labels: [egress] }
+```
+
+For each tool, ask three questions. Could a stranger have written what it returns? Is what it returns
+private? Could anyone outside see what it is given? When in doubt, add the label. A missing label is
+a gap that mcp-moat cannot see.

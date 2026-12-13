@@ -1,0 +1,51 @@
+---
+title: Audit log
+description: Every decision, with the rule and the reason, in a log that shows tampering.
+---
+
+Each session writes a JSON Lines file beside the config: `moat.yaml` gets `moat.audit/`. It records
+every call that was forwarded, refused or asked about, with the rule and the reason, and what happened
+to pins.
+
+Arguments are stored as a SHA-256 digest, so the log does not collect the secrets passed to tools.
+
+## Read it
+
+```sh
+mcp-moat logs --config moat.yaml
+mcp-moat logs --config moat.yaml --decision refused --since 1d
+mcp-moat logs moat.audit/ --server github --json | jq .
+```
+
+- `--session` takes an id, or the start of one.
+- `--server` takes a server name.
+- `--decision` takes `forwarded`, `refused`, `asked`, `approved`, `declined`, `redacted`, `logged`,
+  `withheld` or `allowed`.
+- `--event` takes `start`, `call`, `answer`, `observed`, `redacted`, `pinned`, `pin-change` or `end`.
+- `--since` and `--until` take a date, a time, or a span back from now: `30m`, `12h`, `7d`.
+
+## Check it
+
+Each entry carries the hash of the one before it, so an edited, removed or reordered entry breaks the
+chain:
+
+```sh
+mcp-moat audit moat.audit/
+```
+
+It exits with 1 if a log is broken. `logs` checks as it reads, and leaves out everything after a
+break.
+
+The chain cannot show that a whole file was deleted, that a log was cut short, or that someone rewrote
+it and recomputed every hash.
+
+## Settings
+
+```yaml
+audit:
+  dir: logs # relative to the config
+  arguments: full # store arguments as they are
+```
+
+`audit: off` turns it off. If the log is on and cannot be written, mcp-moat refuses calls rather than
+run unrecorded.

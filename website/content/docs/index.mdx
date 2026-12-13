@@ -1,0 +1,49 @@
+---
+title: Introduction
+description: What mcp-moat does, and when it is worth running.
+---
+
+mcp-moat is a local proxy for MCP servers. Your MCP client starts mcp-moat, mcp-moat starts your
+servers, and every message between them passes through rules you wrote.
+
+The rule it was built around looks at a whole session rather than at one call:
+
+> Once a session has read something untrusted and something private, a call that can send data out
+> waits for your answer, or is refused.
+
+## Why one call is not enough
+
+The best-known attacks on MCP look harmless one call at a time. In 2025, security researchers showed
+that a public GitHub issue could tell an agent to read a private repository and post what it found
+in public. Reading an issue is fine. Reading your repository is fine. Posting is fine. The three
+together are a leak.
+
+Simon Willison calls the combination the _lethal trifecta_: untrusted content, private data, and a
+way to send data out. mcp-moat gives each tool a label for the part it plays, and watches for the
+moment all three meet.
+
+## When to use it
+
+It helps if your agent
+
+- reads text other people can write, such as issues, emails or web pages,
+- can reach something private,
+- and has a tool that sends, posts or opens addresses.
+
+With only two of the three, this kind of leak cannot happen, and you may not need mcp-moat.
+
+## What else it does
+
+- [Pins tool definitions](/docs/pinning), so a server cannot quietly change what a tool says it does.
+- [Cuts known secret formats](/docs/redaction) from results, and refuses to send them out.
+- Limits [which tools exist](/docs/configuration#tools) and
+  [what their arguments may contain](/docs/configuration#argument-rules).
+- Keeps an [audit log](/docs/audit-log) in which an edited or removed entry shows.
+
+## What it is not
+
+It does not recognise attacks, and it does not see anything that happens outside MCP. The
+[threat model](/docs/threat-model) lists what gets past it. The [benchmark](/benchmark) shows how
+often it stops ordinary work, and how other gateways handle the same attacks.
+
+<Callout>mcp-moat is in beta. The config format may still change before 1.0.</Callout>

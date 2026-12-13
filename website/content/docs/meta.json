@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "---Start---",
+    "index",
+    "quick-start",
+    "clients",
+    "packs",
+    "docker",
+    "---How it protects---",
+    "session-rule",
+    "destinations",
+    "pinning",
+    "redaction",
+    "audit-log",
+    "---Reference---",
+    "configuration",
+    "cli",
+    "http",
+    "---Judge it---",
+    "threat-model",
+    "faq",
+    "[Benchmark](/benchmark)"
+  ]
+}

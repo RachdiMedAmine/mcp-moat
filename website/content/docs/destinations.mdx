@@ -1,0 +1,57 @@
+---
+title: Destinations
+description: Say which places are safe to write to, and get fewer questions.
+---
+
+Commenting in your team's private repository and commenting in a public one use the same tool. `to`
+tells mcp-moat where a call goes, so that it can treat the two differently.
+
+```yaml
+send_email:
+  labels: [egress]
+  to: { args: [recipients, cc, bcc], trusted: ['*@mycompany.com'] }
+
+create_issue:
+  labels: [egress]
+  to: { args: [owner/repo], trusted: [myorg/internal-docs] }
+
+create_calendar_event:
+  labels: [egress]
+  to: { args: ['attendees[].email'], none: allow }
+```
+
+## `args`
+
+The arguments that hold a destination. Join two that only mean something together with a slash, as in
+`owner/repo`, and reach into lists with `[]`. The question shows these first.
+
+List all of them. One you leave out is not checked, and `bcc` is an easy one to forget.
+
+## `trusted`
+
+A call whose destinations **all** match does not count as a way out, and goes through without a
+question.
+
+<Callout type="warn" title="Trust only places no outsider can read">
+  In the GitHub attack, the data went to a public repository of the same owner. `myorg/*` would have
+  let it through.
+</Callout>
+
+Patterns are globs. One that starts with `https://` is compared with the parsed address, and
+`https://*.mycompany.com` covers subdomains.
+
+Anything unclear is not trusted: two addresses in one value, an address with a user name in it, an
+argument the tool does not declare.
+
+## `none: allow`
+
+Lets a call through when it names no destination. A calendar event without guests stays in your own
+calendar, for instance.
+
+Do not use it where a missing destination means an existing one. A reply without a recipient still
+goes to someone.
+
+## Secrets
+
+A call that carries a known secret format is refused whatever its destination. See
+[redaction](/docs/redaction).
