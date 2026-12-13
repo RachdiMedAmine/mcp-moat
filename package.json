@@ -1,6 +1,6 @@
 {
   "name": "mcp-moat",
-  "version": "0.3.0-beta.1",
+  "version": "0.3.0-beta.2",
   "description": "A local security proxy for MCP servers with session-wide data-flow rules and a repeatable attack benchmark.",
   "license": "Apache-2.0",
   "author": "RachdiMedAmine",

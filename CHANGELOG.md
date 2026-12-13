@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0-beta.2 - 2026-12-13
+
+### Fixed
+
+- In `ask` mode, Claude Code hid the text about to be sent and the reason, because it shows only
+  the first three lines of a question. Both now appear in full under a field named `Allow`
+  (ADR 0025).
+
+### Changed
+
+- Letting a call through takes two steps in clients that show the form: change `Allow` to `yes`,
+  then accept. Accepting while it says `no` refuses the call.
+
 ## 0.3.0-beta.1 - 2026-12-12
 
 The first published version. v0.1 and v0.2 were milestones in the repository.
