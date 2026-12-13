@@ -81,11 +81,10 @@ function Window({
 }) {
   const height = tall ? 62 : 44;
   return (
-    <motion.path
+    <path
+      className="lamp"
       d={`M${x - 15} ${y + height}v${-height + 15}a15 15 0 0 1 30 0v${height - 15}z`}
-      initial={false}
-      animate={{ fill: lit ? '#f4cf95' : '#12295c' }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
+      fill={lit ? 'var(--lit)' : 'var(--window)'}
     />
   );
 }
@@ -128,38 +127,52 @@ export function Scene({
       className={cn(paused && 'paused', className)}
       aria-hidden="true"
     >
-      {/* Sky */}
-      <g fill="#5f86c9">
-        {[
-          [72, 96, 1.6],
-          [214, 52, 1.2],
-          [388, 128, 1.4],
-          [566, 60, 1.8],
-          [690, 170, 1.2],
-          [742, 84, 1.4],
-          [858, 188, 1.6],
-          [930, 72, 1.2],
-          [1116, 118, 1.8],
-          [1210, 208, 1.2],
-          [1300, 56, 1.4],
-          [1404, 250, 1.6],
-          [640, 296, 1.3],
-          [1352, 340, 1.2],
-          [778, 330, 1.2],
-        ].map(([cx, cy, r]) => (
-          <circle key={`${cx}`} cx={cx} cy={cy} r={r} />
-        ))}
+      {/* Night sky, or day */}
+      <g className="hidden dark:inline">
+        <g fill="#5f86c9">
+          {[
+            [72, 96, 1.6],
+            [214, 52, 1.2],
+            [388, 128, 1.4],
+            [566, 60, 1.8],
+            [690, 170, 1.2],
+            [742, 84, 1.4],
+            [858, 188, 1.6],
+            [930, 72, 1.2],
+            [1116, 118, 1.8],
+            [1210, 208, 1.2],
+            [1300, 56, 1.4],
+            [1404, 250, 1.6],
+            [640, 296, 1.3],
+            [1352, 340, 1.2],
+            [778, 330, 1.2],
+          ].map(([cx, cy, r]) => (
+            <circle key={`${cx}`} cx={cx} cy={cy} r={r} />
+          ))}
+        </g>
+        <path d="M1330 176a44 44 0 1 0 38 66a36 36 0 0 1-38-66z" fill="#cfe0fb" />
       </g>
-      <path d="M1330 176a44 44 0 1 0 38 66a36 36 0 0 1-38-66z" fill="#cfe0fb" />
+      <g className="dark:hidden">
+        <circle cx="1352" cy="234" r="46" fill="#ffdf94" />
+        <path
+          d="M1156 128a22 22 0 0 1 40-13a32 32 0 0 1 60 6a21 21 0 0 1 4 42h-104a18 18 0 0 1 0-35z"
+          fill="#e3eeff"
+        />
+        <path
+          transform="translate(110 -30)"
+          d="M706 96a17 17 0 0 1 31-10a25 25 0 0 1 47 5a16 16 0 0 1 3 32h-81a14 14 0 0 1 0-27z"
+          fill="#c9deff"
+        />
+      </g>
       <path
         d="M420 600c70-34 130-58 206-52c62 5 96-40 168-44c84-4 120 36 196 34c92-2 130-62 222-58c96 4 138 46 228 40c60-4 90 8 132 4V600z"
-        fill="#0b1c46"
+        fill="var(--hill)"
       />
 
       {/* The far bank, and the post that says it is outside */}
-      <path d="M1384 604v-12q8-9 24-9h152v21z" fill="#1b3a77" />
-      <path d="M1448 584v-62" stroke="#8fb0e8" strokeWidth="5" />
-      <path d="M1428 526h52l13 13l-13 13h-52z" fill="#b5cbf2" />
+      <path d="M1384 604v-12q8-9 24-9h152v21z" fill="var(--land)" />
+      <path d="M1448 584v-62" stroke="var(--wood)" strokeWidth="5" />
+      <path d="M1428 526h52l13 13l-13 13h-52z" fill="var(--castle-shade)" />
 
       {/* The bridge is drawn before the tower, so a note comes out from behind it. */}
       <g ref={bridge} transform={`rotate(0 ${HINGE.x} ${HINGE.y})`}>
@@ -175,14 +188,14 @@ export function Scene({
               : { x: { duration: 1.2, ease: 'easeInOut' }, opacity: { duration: 0.15 } }
           }
         >
-          <path d="M1222 548h24l10 10v30h-34z" fill="#e8f0ff" />
+          <path d="M1222 548h24l10 10v30h-34z" fill="#ffffff" />
           <path d="M1246 548v10h10z" fill="#a9c3f0" />
           <path d="M1228 566h20M1228 573h20M1228 580h12" stroke="#2f6fd6" strokeWidth="2.4" />
         </motion.g>
-        <path d={`M${HINGE.x - 4} 590h${PLANK + 4}v9H${HINGE.x - 4}z`} fill="#6fb0ff" />
+        <path d={`M${HINGE.x - 4} 590h${PLANK + 4}v9H${HINGE.x - 4}z`} fill="var(--wood)" />
         <path
           d={[18, 42, 66, 90, 114].map((x) => `M${HINGE.x + x} 590v9`).join('')}
-          stroke="#2f6fd6"
+          stroke="var(--wood-line)"
           strokeWidth="2"
         />
       </g>
@@ -192,21 +205,25 @@ export function Scene({
         y1={CHAIN.y}
         x2={HINGE.x + PLANK}
         y2={HINGE.y}
-        stroke="#8fb0e8"
+        stroke="var(--wood)"
         strokeWidth="2.5"
         strokeDasharray="5 3"
       />
 
-      <Castle front="#e8f0ff" shade="#b5cbf2" />
-      <path d="M1040 250v-58" stroke="#b5cbf2" strokeWidth="4" />
-      <path className="pennant" d="M1042 194l54 13l-54 15z" fill="#6fb0ff" />
+      <Castle front="var(--castle)" shade="var(--castle-shade)" />
+      <path d="M1040 250v-58" stroke="var(--castle-shade)" strokeWidth="4" />
+      <path className="pennant" d="M1042 194l54 13l-54 15z" fill="var(--wood)" />
 
       <Window x={868} y={400} lit={reached(phase, 'read')} />
       <Window x={1028} y={318} lit={reached(phase, 'opened')} tall />
       <Window x={1188} y={400} lit={reached(phase, 'sending')} />
       {/* The water gate, where things from outside come in */}
-      <path d="M842 600v-38a26 26 0 0 1 52 0v38z" fill="#12295c" />
-      <path d="M855 600v-58M868 600v-64M881 600v-58M842 572h52" stroke="#2b4d92" strokeWidth="3" />
+      <path d="M842 600v-38a26 26 0 0 1 52 0v38z" fill="var(--window)" />
+      <path
+        d="M855 600v-58M868 600v-64M881 600v-58M842 572h52"
+        stroke="var(--reflection-shade)"
+        strokeWidth="3"
+      />
 
       {/* What you see when the bridge goes up */}
       <motion.g
@@ -218,7 +235,7 @@ export function Scene({
       >
         <path
           d="M1318 352h156a8 8 0 0 1 8 8v88a8 8 0 0 1-8 8h-140l-24 20v-20a8 8 0 0 1 0-8v-88a8 8 0 0 1 8-8z"
-          fill="#f4cf95"
+          fill="var(--lit)"
         />
         <text x="1330" y="385" fontSize="21" fill="#0b1a38">
           Let this out?
@@ -245,18 +262,18 @@ export function Scene({
       {/* Water: the castle's reflection, cut by slow waves */}
       <path
         d={waves(598, 320, 7)}
-        fill="#123a86"
+        fill="var(--sea)"
         className="wave"
         style={{ '--t': '17s' } as never}
       />
       <g transform="translate(0 978) scale(1 -.63)">
-        <Castle front="#3f7fdd" shade="#2f68c2" />
+        <Castle front="var(--reflection)" shade="var(--reflection-shade)" />
       </g>
       <motion.g
         initial={false}
         animate={{ opacity: reached(phase, 'opened') ? 1 : 0 }}
         transition={{ duration: 0.8 }}
-        fill="#f4cf95"
+        fill="var(--lit)"
       >
         <path d="M1012 716h32v6h-32zM1016 730h24v5h-24zM1010 743h30v5h-30z" />
       </motion.g>
@@ -264,25 +281,25 @@ export function Scene({
         initial={false}
         animate={{ opacity: reached(phase, 'read') ? 1 : 0 }}
         transition={{ duration: 0.8 }}
-        fill="#f4cf95"
+        fill="var(--lit)"
       >
         <path d="M852 676h32v5h-32zM856 688h22v5h-22z" />
       </motion.g>
       <path
         d={waves(632, 9, 9, 240)}
-        fill="#123a86"
+        fill="var(--sea)"
         className="wave wave-back"
         style={{ '--t': '13s' } as never}
       />
       <path
         d={waves(664, 11, 9, 240)}
-        fill="#123a86"
+        fill="var(--sea)"
         className="wave"
         style={{ '--t': '15s' } as never}
       />
       <path
         d={waves(700, 200, 11, 240)}
-        fill="#0f3276"
+        fill="var(--sea-deep)"
         className="wave wave-back"
         style={{ '--t': '19s' } as never}
       />
@@ -298,17 +315,17 @@ export function Scene({
         }
       >
         <g className="bob">
-          <path d="M748 566l26-34l26 34z" fill="#e8f0ff" />
-          <path d="M774 532l26 34h-26z" fill="#b5cbf2" />
-          <path d="M724 566h100l-20 34h-60z" fill="#e8f0ff" />
-          <path d="M774 566h50l-20 34h-30z" fill="#b5cbf2" />
-          <path d="M774 532v-22" stroke="#e8f0ff" strokeWidth="2.5" />
+          <path d="M748 566l26-34l26 34z" fill="var(--castle)" />
+          <path d="M774 532l26 34h-26z" fill="var(--castle-shade)" />
+          <path d="M724 566h100l-20 34h-60z" fill="var(--castle)" />
+          <path d="M774 566h50l-20 34h-30z" fill="var(--castle-shade)" />
+          <path d="M774 532v-22" stroke="var(--castle)" strokeWidth="2.5" />
           <path d="M774 510h26v15h-26z" fill="#f2917c" />
         </g>
       </motion.g>
       <path
         d={waves(604, 14, 7)}
-        fill="#123a86"
+        fill="var(--sea)"
         className="wave"
         style={{ '--t': '17s' } as never}
       />

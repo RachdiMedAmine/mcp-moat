@@ -84,7 +84,7 @@ function Steps({ steps, client }: { steps: string[][]; client: string }) {
         <p className="mb-2.5 font-medium">
           Paste the entry it prints into your client, in place of the servers themselves.
         </p>
-        <pre className="overflow-x-auto rounded-md border bg-deep p-4 font-mono text-[0.8125rem] text-muted-foreground leading-relaxed sm:text-sm">
+        <pre className="overflow-x-auto rounded-md border bg-panel p-4 font-mono text-[0.8125rem] text-muted-foreground leading-relaxed sm:text-sm">
           {client}
         </pre>
       </li>

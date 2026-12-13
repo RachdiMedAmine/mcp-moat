@@ -14,7 +14,7 @@ export function Command({ command, className }: { command: string; className?: s
       onClick={() => copyToClipboard(command)}
       aria-label={isCopied ? 'Copied' : `Copy: ${command}`}
       className={cn(
-        'group flex h-12 max-w-full cursor-pointer items-center gap-5 rounded-md border border-input bg-deep pr-3.5 pl-4 font-mono text-[0.9375rem] transition-colors hover:border-water',
+        'group flex h-12 max-w-full cursor-pointer items-center gap-5 rounded-md border border-input bg-panel pr-3.5 pl-4 font-mono text-[0.9375rem] transition-colors hover:border-water',
         className,
       )}
     >

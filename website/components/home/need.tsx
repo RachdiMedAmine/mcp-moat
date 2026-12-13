@@ -51,7 +51,7 @@ export function Need() {
   const [on, setOn] = useState([true, true, false]);
   const { title, text } = verdict(on[0] ?? false, on[1] ?? false, on[2] ?? false);
   return (
-    <section className="day">
+    <section className="inverse">
       <div className="gutter grid gap-x-20 gap-y-12 py-20 lg:grid-cols-2 lg:py-28">
         <div>
           <h2 className="display text-[clamp(2rem,3.4vw,3rem)]">Do you need it?</h2>
@@ -84,7 +84,7 @@ export function Need() {
             ))}
           </ul>
         </div>
-        <div className="flex flex-col justify-between gap-10 rounded-xl bg-night p-7 text-ice sm:p-10">
+        <div className="flex flex-col justify-between gap-10 inverse rounded-xl bg-sky! p-7 sm:p-10">
           <div className="min-h-44" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -95,7 +95,7 @@ export function Need() {
                 transition={{ duration: 0.18 }}
               >
                 <p className="display text-[clamp(1.75rem,2.6vw,2.375rem)]">{title}</p>
-                <p className="mt-4 max-w-md text-[#a3b6db] text-lg leading-relaxed">{text}</p>
+                <p className="mt-4 max-w-md text-(--on-sky) text-lg leading-relaxed">{text}</p>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -118,13 +118,12 @@ function Towers({ on }: { on: boolean[] }) {
             animate={{ y: on[i] ? 0 : 26 }}
             transition={{ type: 'spring', stiffness: 130, damping: 16 }}
           >
-            <path d="M0 200V20h24v18h24V20h24v18h24V20h24v180z" fill="#e8f0ff" />
-            <path d="M96 20h24v180H96z" fill="#b5cbf2" />
-            <motion.path
+            <path d="M0 200V20h24v18h24V20h24v18h24V20h24v180z" fill="var(--castle)" />
+            <path d="M96 20h24v180H96z" fill="var(--castle-shade)" />
+            <path
+              className="lamp"
               d="M32 122V92a16 16 0 0 1 32 0v30z"
-              initial={false}
-              animate={{ fill: on[i] ? '#f4cf95' : '#12295c' }}
-              transition={{ duration: 0.3 }}
+              fill={on[i] ? 'var(--lit)' : 'var(--window)'}
             />
           </motion.g>
         </g>
@@ -136,11 +135,11 @@ function Towers({ on }: { on: boolean[] }) {
       >
         <path
           d="M-40 172q30 10 60 0t60 0t60 0t60 0t60 0t60 0t60 0t60 0t60 0V260H-40z"
-          fill="#6fb0ff"
+          fill="var(--reflection)"
         />
         <path
           d="M-40 188q30-9 60 0t60 0t60 0t60 0t60 0t60 0t60 0t60 0t60 0V260H-40z"
-          fill="#2f6fd6"
+          fill="var(--sea)"
         />
       </motion.g>
     </svg>

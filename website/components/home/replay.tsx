@@ -67,18 +67,13 @@ export function Replay() {
           <ul className="mt-3 space-y-2.5">
             {LABELS.map(({ name, text, at }) => (
               <li key={name} className="flex items-start gap-3">
-                <motion.svg
-                  viewBox="0 0 16 22"
-                  className="mt-0.5 h-5.5 w-4 shrink-0"
-                  aria-hidden="true"
-                >
-                  <motion.path
+                <svg viewBox="0 0 16 22" className="mt-0.5 h-5.5 w-4 shrink-0" aria-hidden="true">
+                  <path
+                    className="lamp"
                     d="M0 22V8a8 8 0 0 1 16 0v14z"
-                    initial={false}
-                    animate={{ fill: step >= at ? '#f4cf95' : '#1c3467' }}
-                    transition={{ duration: 0.4 }}
+                    fill={step >= at ? 'var(--lit)' : 'var(--cell)'}
                   />
-                </motion.svg>
+                </svg>
                 <span className={cn('transition-colors', step < at && 'text-muted-foreground')}>
                   {text} <code className="text-[0.8125rem] text-muted-foreground">{name}</code>
                 </span>
@@ -90,7 +85,7 @@ export function Replay() {
 
       <div
         ref={ref}
-        className="flex min-h-[43rem] min-w-0 flex-col rounded-xl border bg-deep sm:min-h-[39rem]"
+        className="flex min-h-[43rem] min-w-0 flex-col rounded-xl border bg-panel sm:min-h-[39rem]"
       >
         <div className="flex items-center justify-between border-b px-5 py-3">
           <p className="font-medium text-muted-foreground text-sm">An agent session, replayed</p>
@@ -200,7 +195,7 @@ function Question({
   onAnswer: (answer: Answer) => void;
 }) {
   return (
-    <div className="rounded-lg border border-lantern/60 bg-raised p-4 sm:p-5">
+    <div className="rounded-lg border border-lantern/50 bg-raised p-4 sm:p-5">
       <div className="space-y-3 font-mono text-[0.8125rem] leading-relaxed [overflow-wrap:anywhere]">
         <p>mcp-moat is holding a call to github__add_issue_comment.</p>
         <p>

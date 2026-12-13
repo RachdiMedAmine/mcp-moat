@@ -9,16 +9,37 @@
  * and ember marks data that left. Neither warm colour is used for decoration.
  */
 :root {
-  --night: #071433;
-  --deep: #050e26;
-  --raised: #0c1e48;
-  --ice: #e8f0ff;
-  --water: #6fb0ff;
-  --lantern: #f4cf95;
-  --ember: #f2917c;
-
-  --mark-water: #2f6fd6;
   --radius: 0.5rem;
+}
+
+/* The two palettes. `inverse` turns a section to the other one, and can be nested. */
+:root,
+.dark .inverse,
+:root:not(.dark) .inverse .inverse {
+  color-scheme: light;
+  --panel: #f0f5ff;
+  --raised: #ffffff;
+  --water: #2f6fd6;
+  --lantern: #8a5200;
+  --ember: #b3402a;
+  --cell: #a9c6f3;
+  --cell-doubt: #b9a684;
+  /* Illustration, by day */
+  --sky: #a9cbff;
+  --on-sky: #2b3f6b;
+  --hill: #8cb6f6;
+  --land: #6f9fe8;
+  --castle: #ffffff;
+  --castle-shade: #c5d8f8;
+  --window: #1d3f82;
+  --lit: #ffbe45;
+  --sea: #2f6fd6;
+  --sea-deep: #2158b4;
+  --reflection: #79abf2;
+  --reflection-shade: #5f95e6;
+  --wood: #1d4c9e;
+  --wood-line: #6fa3ee;
+
   --background: #fbfcff;
   --foreground: #0b1a38;
   --card: #f2f6fe;
@@ -53,8 +74,33 @@
   --sidebar-ring: #2f6fd6;
 }
 
-.dark {
-  --mark-water: #6fb0ff;
+.dark,
+:root:not(.dark) .inverse,
+.dark .inverse .inverse {
+  color-scheme: dark;
+  --panel: #050e26;
+  --raised: #0c1e48;
+  --water: #6fb0ff;
+  --lantern: #f4cf95;
+  --ember: #f2917c;
+  --cell: #1f4a94;
+  --cell-doubt: #8d8477;
+  /* Illustration, at night */
+  --sky: #071433;
+  --on-sky: #a3b6db;
+  --hill: #0b1c46;
+  --land: #1b3a77;
+  --castle: #e8f0ff;
+  --castle-shade: #b5cbf2;
+  --window: #12295c;
+  --lit: #f4cf95;
+  --sea: #123a86;
+  --sea-deep: #0f3276;
+  --reflection: #3f7fdd;
+  --reflection-shade: #2f68c2;
+  --wood: #6fb0ff;
+  --wood-line: #2f6fd6;
+
   --background: #071433;
   --foreground: #e8f0ff;
   --card: #0b1b42;
@@ -89,18 +135,45 @@
   --sidebar-ring: #8fc4ff;
 }
 
+/* A day section on a night page is pale blue rather than white, which would glare. */
+.dark .inverse {
+  --background: #e8f0ff;
+  --panel: #f6f9ff;
+  --muted: #d5e2fa;
+  --muted-foreground: #3b4f7a;
+  --border: #b9cbed;
+  --input: #9db5de;
+}
+.dark .inverse .inverse {
+  --background: #071433;
+  --panel: #050e26;
+  --muted: #0f234f;
+  --muted-foreground: #a3b6db;
+  --border: #1c3467;
+  --input: #2a4680;
+}
+
+.inverse {
+  background: var(--background);
+  color: var(--foreground);
+}
+
 @theme inline {
   --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-spline-mono), ui-monospace, 'Cascadia Code', Menlo, monospace;
 
-  --color-night: var(--night);
-  --color-deep: var(--deep);
+  --color-panel: var(--panel);
   --color-raised: var(--raised);
-  --color-ice: var(--ice);
   --color-water: var(--water);
   --color-lantern: var(--lantern);
   --color-ember: var(--ember);
+  --color-lit: var(--lit);
+  --color-cell: var(--cell);
+  --color-cell-doubt: var(--cell-doubt);
+  --color-sky: var(--sky);
+  --color-sea: var(--sea);
+  --color-sea-deep: var(--sea-deep);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -147,8 +220,8 @@
     color: var(--foreground);
   }
   ::selection {
-    background: var(--water);
-    color: var(--night);
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
   h1,
   h2,
@@ -167,24 +240,6 @@
   text-wrap: balance;
 }
 
-/* A pale field on a night page: the tokens turn to day for whatever sits on it. */
-.day {
-  --mark-water: #2f6fd6;
-  --background: #e8f0ff;
-  --foreground: #0b1a38;
-  --card: #f6f9ff;
-  --card-foreground: #0b1a38;
-  --muted: #d5e2fa;
-  --muted-foreground: #3b4f7a;
-  --primary: #123a86;
-  --primary-foreground: #ffffff;
-  --border: #b9cbed;
-  --input: #9db5de;
-  --ring: #1f5cc0;
-  background: var(--background);
-  color: var(--foreground);
-}
-
 /* Page gutter shared by every section. */
 @utility gutter {
   width: 100%;
@@ -196,6 +251,17 @@
 @keyframes drift {
   to {
     transform: translateX(-240px);
+  }
+}
+@keyframes tide {
+  to {
+    transform: translateX(-120px);
+  }
+}
+@keyframes lay {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
   }
 }
 @keyframes bob {
@@ -216,8 +282,17 @@
     transform: skewY(5deg) scaleX(0.93);
   }
 }
+.lamp {
+  transition: fill 0.5s ease-out;
+}
 .wave {
   animation: drift var(--t, 14s) linear infinite;
+}
+.tide {
+  animation: tide 9s linear infinite;
+}
+.course {
+  animation: lay 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 .wave-back {
   animation-direction: reverse;
@@ -239,6 +314,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wave,
+  .tide,
+  .course,
   .bob,
   .pennant {
     animation: none;

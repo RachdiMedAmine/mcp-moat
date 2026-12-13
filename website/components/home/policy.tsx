@@ -127,7 +127,7 @@ export function Policy() {
             );
           })}
         </ul>
-        <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-deep">
+        <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-panel">
           <p className="border-b px-5 py-3 font-mono text-muted-foreground text-sm">moat.yaml</p>
           <pre className="overflow-x-auto py-4 font-mono text-[0.8125rem] leading-[1.75rem] sm:text-sm">
             <code className="block w-max min-w-full">
@@ -135,8 +135,8 @@ export function Policy() {
                 <span
                   key={index}
                   className={cn(
-                    'block px-5 transition-[background-color,opacity] duration-300',
-                    lines.has(index) ? 'bg-lantern/14' : 'opacity-60',
+                    'block border-transparent border-l-2 px-5 transition-colors duration-300',
+                    lines.has(index) && 'border-lantern bg-lit/20',
                   )}
                 >
                   <Yaml line={line} />
@@ -162,8 +162,8 @@ function Yaml({ line }: { line: string }) {
         : /^[{}[\],:]$/.test(part)
           ? 'text-muted-foreground'
           : line.includes(`${part}:`) && part.trim() !== ''
-            ? 'text-water'
-            : 'text-ice';
+            ? 'text-primary'
+            : 'text-foreground';
       return (
         <span key={index} className={colour}>
           {part}

@@ -1,8 +1,9 @@
 'use client';
 
 import { FullSearchTrigger, SearchTrigger } from 'fumadocs-ui/layouts/shared/slots/search-trigger';
-import { MenuIcon, XIcon } from 'lucide-react';
+import { MenuIcon, MoonIcon, SunIcon, XIcon } from 'lucide-react';
 import { motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
@@ -28,8 +29,12 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b bg-background transition-colors duration-300',
+        'sticky top-0 z-40 border-b transition-colors duration-300',
         scrolled ? 'border-border' : 'border-transparent',
+        // Pages that open with a sky include the header in it.
+        /^\/(benchmark\/?)?$/.test(pathname) && !scrolled
+          ? 'bg-sky [--border:color-mix(in_srgb,var(--on-sky)_30%,transparent)] [--muted-foreground:var(--on-sky)]'
+          : 'bg-background',
       )}
     >
       <div className="gutter flex h-16 items-center gap-8">
@@ -60,9 +65,10 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <FullSearchTrigger className="hidden w-56 rounded-md border-border bg-transparent lg:inline-flex" />
+        <div className="ml-auto flex items-center max-sm:-mr-2.5 sm:gap-2">
+          <FullSearchTrigger className="hidden w-56 text-muted-foreground rounded-md border-border bg-transparent lg:inline-flex" />
           <SearchTrigger className="size-9 lg:hidden" />
+          <ThemeButton />
           <Button
             variant="ghost"
             size="icon-lg"
@@ -78,10 +84,7 @@ export function Header() {
             >
               <MenuIcon className="size-5" />
             </DialogTrigger>
-            <DialogPopup
-              className="dark bg-background text-foreground md:hidden"
-              closeProps={{ children: <XIcon /> }}
-            >
+            <DialogPopup className="md:hidden" closeProps={{ children: <XIcon /> }}>
               <DialogTitle className="sr-only">Menu</DialogTitle>
               <nav className="flex flex-col px-6 pt-10 pb-8" aria-label="Main">
                 {[...LINKS, { href: '/docs/quick-start', label: 'Quick start' }].map(
@@ -102,5 +105,20 @@ export function Header() {
         </div>
       </div>
     </header>
+  );
+}
+
+function ThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <Button
+      variant="ghost"
+      size="icon-lg"
+      aria-label="Change between light and dark"
+      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+    >
+      <SunIcon className="hidden size-5 dark:block" />
+      <MoonIcon className="size-5 dark:hidden" />
+    </Button>
   );
 }

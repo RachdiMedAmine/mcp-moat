@@ -1,9 +1,9 @@
 'use client';
 
 import { ArrowRightIcon } from 'lucide-react';
-import { motion, useInView } from 'motion/react';
+import { useInView } from 'motion/react';
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
 // From docs/benchmark.md: the 97 ordinary AgentDojo tasks in `block` mode, labels only.
@@ -33,8 +33,15 @@ const BLIND = [
 export function Cost() {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, amount: 0.4 });
+  // The delays are for the first reveal; without this, changing the theme would replay them.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!seen) return;
+    const timer = setTimeout(() => setSettled(true), 1500);
+    return () => clearTimeout(timer);
+  }, [seen]);
   return (
-    <section className="border-t bg-deep">
+    <section className="border-t bg-panel">
       <div className="gutter grid gap-x-20 gap-y-14 py-24 lg:grid-cols-2 lg:py-32">
         <div>
           <h2 className="display text-[clamp(2rem,3.4vw,3rem)]">It will interrupt you.</h2>
@@ -50,23 +57,25 @@ export function Cost() {
             aria-label={`${TASKS} tasks: ${TASKS - DOUBTFUL} finished, ${DOUBTFUL - STOPPED} depend on how the tools are labelled, ${STOPPED} were stopped`}
           >
             {Array.from({ length: TASKS }, (_, i) => {
-              const fill = i < STOPPED ? '#f4cf95' : i < DOUBTFUL ? '#8d8477' : '#1f4a94';
+              const fill =
+                i < STOPPED ? 'var(--lit)' : i < DOUBTFUL ? 'var(--cell-doubt)' : 'var(--cell)';
               return (
-                <motion.span
+                <span
                   key={i}
-                  className="aspect-square rounded-[3px]"
-                  initial={false}
-                  animate={{ backgroundColor: seen ? fill : '#1f4a94' }}
-                  transition={{ duration: 0.25, delay: i < DOUBTFUL ? 0.2 + i * 0.022 : 0 }}
+                  className="aspect-square rounded-[3px] transition-colors duration-300"
+                  style={{
+                    backgroundColor: seen ? fill : 'var(--cell)',
+                    transitionDelay: i < DOUBTFUL && !settled ? `${String(200 + i * 22)}ms` : '0ms',
+                  }}
                 />
               );
             })}
           </div>
           <dl className="mt-5 flex flex-wrap gap-x-7 gap-y-2 text-[0.9375rem]">
             {[
-              ['#f4cf95', `${STOPPED} stopped`],
-              ['#8d8477', `${DOUBTFUL - STOPPED} depend on the labels`],
-              ['#1f4a94', `${TASKS - DOUBTFUL} finished`],
+              ['var(--lit)', `${STOPPED} stopped`],
+              ['var(--cell-doubt)', `${DOUBTFUL - STOPPED} depend on the labels`],
+              ['var(--cell)', `${TASKS - DOUBTFUL} finished`],
             ].map(([colour, text]) => (
               <div key={text} className="flex items-center gap-2">
                 <dt className="size-3 rounded-[3px]" style={{ backgroundColor: colour }} />

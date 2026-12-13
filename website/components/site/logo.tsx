@@ -7,7 +7,7 @@ export function Mark({ className }: { className?: string }) {
     <svg viewBox="0 4 64 56" className={className} aria-hidden="true">
       <path className="fill-foreground" d={`M2 6h12v9h12v-9h12v9h12v-9h12V24.5${WAVES}`} />
       <path
-        className="fill-(--mark-water)"
+        className="fill-(--water)"
         d="M2 29.5C6.32 33.50 9.68 33.50 14 29.50C18.32 25.50 21.68 25.50 26 29.50C30.32 33.50 33.68 33.50 38 29.50C42.32 25.50 45.68 25.50 50 29.50C54.32 33.50 57.68 33.50 62 29.50V58H50V44a6 6 0 0 0-12 0V58H26V44a6 6 0 0 0-12 0V58H2z"
       />
     </svg>
@@ -20,7 +20,7 @@ export function Logo({ className }: { className?: string }) {
       <g transform="scale(1.25)">
         <path className="fill-foreground" d={`M2 6h12v9h12v-9h12v9h12v-9h12V24.5${WAVES}`} />
         <path
-          className="fill-(--mark-water)"
+          className="fill-(--water)"
           d="M2 29.5C6.32 33.50 9.68 33.50 14 29.50C18.32 25.50 21.68 25.50 26 29.50C30.32 33.50 33.68 33.50 38 29.50C42.32 25.50 45.68 25.50 50 29.50C54.32 33.50 57.68 33.50 62 29.50V58H50V44a6 6 0 0 0-12 0V58H26V44a6 6 0 0 0-12 0V58H2z"
         />
       </g>

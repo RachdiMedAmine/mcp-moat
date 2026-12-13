@@ -38,7 +38,7 @@ export function Footer() {
   return (
     <footer className="mt-auto">
       <Battlement />
-      <div className="day">
+      <div className="inverse">
         <div className="gutter grid gap-12 pt-12 pb-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="max-w-xs">
             <Mark className="h-12 w-auto" />
@@ -74,9 +74,12 @@ export function Footer() {
 }
 
 /** The top edge of the footer: the wall from the logo, as wide as the page. */
-export function Battlement({ className = 'text-ice' }: { className?: string }) {
+export function Battlement({ className = '' }: { className?: string }) {
   return (
-    <svg className={`-mb-px block h-7 w-full ${className}`} aria-hidden="true">
+    <svg
+      className={`inverse -mb-px block h-7 w-full bg-transparent! text-background! ${className}`}
+      aria-hidden="true"
+    >
       <defs>
         <pattern id="merlons" width="76" height="28" patternUnits="userSpaceOnUse">
           <path d="M0 0h38v28H0z" fill="currentColor" />
