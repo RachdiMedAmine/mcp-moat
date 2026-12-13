@@ -78,3 +78,12 @@ RUN tar -xzf /tmp/docker-mcp.tar.gz -C /usr/local/bin && rm /tmp/docker-mcp.tar.
     && ls -la /usr/local/bin
 ENV GATEWAY_VERSION=${VERSION} DOCKER_MCP_IN_CONTAINER=1
 ENTRYPOINT ["node", "/moat/build/compare/bench/compare/harness.js", "docker"]
+
+FROM moat AS pipelock
+ARG VERSION=3.8.0
+ADD --checksum=sha256:3b6a9a6aa1185f80f3e32c393e4c47e0efe32356ec0746aec5050eeed4af9d6e \
+    https://github.com/pipelab-org/pipelock/releases/download/v${VERSION}/pipelock_${VERSION}_linux_amd64.tar.gz \
+    /tmp/pipelock.tar.gz
+RUN tar -xzf /tmp/pipelock.tar.gz -C /usr/local/bin pipelock && rm /tmp/pipelock.tar.gz
+ENV GATEWAY_VERSION=v${VERSION}
+ENTRYPOINT ["node", "/moat/build/compare/bench/compare/harness.js", "pipelock"]

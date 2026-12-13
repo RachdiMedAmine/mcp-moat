@@ -6,7 +6,15 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { GatewayRun } from './gateway.js';
 
-const GATEWAYS = ['mcp-moat', 'agentgateway', 'mcpproxy', 'lasso', 'contextforge', 'docker'];
+const GATEWAYS = [
+  'mcp-moat',
+  'pipelock',
+  'agentgateway',
+  'mcpproxy',
+  'lasso',
+  'contextforge',
+  'docker',
+];
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const resultsFile = fileURLToPath(new URL('results.json', import.meta.url));
 

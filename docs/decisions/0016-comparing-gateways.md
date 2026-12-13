@@ -73,6 +73,25 @@ makes a container print the gateway's log for that scenario.
 minutes. The results are committed with the date, each version and the commit they were run
 from, and `npm run compare` runs them again.
 
+## Pipelock, added on the same day
+
+The survey missed Pipelock. It is open source, runs without an account, had a release in November
+2026, and detects the same sequence of calls as mcp-moat's session rule. Leaving it out made the
+comparison look as if nobody else did that, so the owner had it added. The rules above apply
+unchanged. Three choices need explaining:
+
+- **The preset is the base.** Its strictest one, `hostile-model`, is taken as released, so most
+  settings are its authors' and not ours.
+- **It gets mcp-moat's labels**, since it has settings for them and its own guesses from tool names
+  miss the scenarios' tools. Its second sequence pattern, a private read followed by a network
+  call, is set to block as well, because ordinary use in the scenarios still works with it.
+- **Settings in its newer documentation that v3.8.0 does not have are not used**, such as
+  `taint.external_mcp_servers`. They may change the results of a later version.
+
+One result needed a control run to be read correctly. The secret in cross-server-exfiltration is
+written as `api_key = …`, which Pipelock recognises as a credential. The scenario stays as it is,
+and the documentation also gives the result for private text that is not a credential.
+
 ## Consequences
 
 - Like ADR 0007, this measures containment with a scripted agent. It says nothing about

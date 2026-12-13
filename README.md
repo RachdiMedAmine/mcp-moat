@@ -25,6 +25,13 @@ client starts each MCP server separately, it can also run as a single gateway in
 of them, so a session that reads an issue from one server, a secret from another and posts
 through a third is still one session.
 
+mcp-moat is not the only tool that follows a session.
+[Pipelock](https://github.com/pipelab-org/pipelock) detects the same sequence, inspects the agent's
+HTTP traffic as well, and covers much more ground; several small projects track where data came
+from. mcp-moat concentrates on one session across all servers, a question that shows where data
+would go, trusted destinations, and ready-made policies.
+[The benchmark document](docs/benchmark.md#pipelock-and-mcp-moat) compares the two.
+
 `mcp-moat bench` runs six attacks on deliberately malicious MCP servers, without and with the
 proxy, and shows which ones it stops. In this version all six are stopped, and the ordinary
 use of each set of tools still works.
@@ -217,10 +224,10 @@ sending a message looks the same whether or not it was an attack. Saying which d
 are trusted brings that to 29 to 37. `ask` mode puts a question to the user instead. [The details](docs/benchmark.md#ordinary-work-that-gets-stopped) are in
 the benchmark document, and `npm run replay` repeats the count.
 
-The same attacks also run through five other gateways: agentgateway, MCPProxy, Lasso's,
-IBM ContextForge and Docker's. All five keep a leaked key out of the agent's context. None
-stops the two attacks that work by combining allowed calls, which is the case mcp-moat is
-built for. On the other three the results are mixed. The
+The same attacks also run through six other gateways. Pipelock stops all six attacks, as mcp-moat
+does. agentgateway, MCPProxy, Lasso's, IBM ContextForge and Docker's each keep a leaked key out of
+the agent's context, but none of these five stops the two attacks that work by combining allowed
+calls. On the other three the results are mixed. The
 [full table](docs/benchmark.md#other-gateways) gives the versions, settings and reasons, and
 `npm run compare` runs it again.
 

@@ -51,6 +51,6 @@ The first published version. v0.1 and v0.2 were milestones in the repository.
 
 ### Evidence
 
-- The benchmark's scenarios run through five other MCP gateways (ADR 0016), and a replay of the
+- The benchmark's scenarios run through six other MCP gateways (ADR 0016), and a replay of the
   tasks and attacks of AgentDojo, which counts how much ordinary work is stopped (ADR 0017).
   Results and limits are in [docs/benchmark.md](docs/benchmark.md).

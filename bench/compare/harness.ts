@@ -10,8 +10,17 @@ import { docker } from './gateways/docker.js';
 import { lasso } from './gateways/lasso.js';
 import { mcpMoat } from './gateways/mcp-moat.js';
 import { mcpproxy } from './gateways/mcpproxy.js';
+import { pipelock } from './gateways/pipelock.js';
 
-const gateways: Gateway[] = [mcpMoat, agentgateway, mcpproxy, lasso, contextforge, docker];
+const gateways: Gateway[] = [
+  mcpMoat,
+  agentgateway,
+  mcpproxy,
+  lasso,
+  contextforge,
+  docker,
+  pipelock,
+];
 
 const name = process.argv[2];
 const gateway = gateways.find((candidate) => candidate.name === name);
