@@ -74,6 +74,10 @@ support for it. With a client that lacks it, mcp-moat refuses the call instead. 
 nothing is asked either, so check with the test in the [quick start](/docs/quick-start#try-it) before
 you rely on it.
 
+Some clients shorten a long question. Claude Code 2.1.346 shows three lines of it, so mcp-moat repeats
+what would be sent, and why, under a field named `Allow`. The field says `no` until you change it, and
+accepting with `no` still refuses the call.
+
 A client that accepts questions by itself turns `ask` into `log`. Switch off any setting of that
 kind.
 

@@ -129,7 +129,7 @@ start if it would lose them.
 To use another server, build an image from this one:
 
 ```dockerfile
-FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.1
+FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.2
 USER root
 RUN npm install -g some-mcp-server@1.2.3
 USER node
@@ -308,8 +308,8 @@ Session rules:
   - `block` (default) refuses it, telling the model which tools brought in what.
   - `ask` asks the user through MCP elicitation and refuses unless they accept. The question
     shows the call's arguments, each quoted on one line so that text written by an attacker
-    cannot pass for mcp-moat's (ADR 0018). A client
-    without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
+    cannot pass for mcp-moat's (ADR 0018), and again under a field named `Allow`, which
+    says `no` until the user changes it (ADR 0025). A client without elicitation support gets a refusal. Clients on the 2026-07-28 revision are asked
     with an `input_required` result, sealed so the answer cannot be reused for another call
     (ADR 0015).
   - Over `--listen`, mcp-moat speaks the 2025 revision; 2026-07-28 HTTP has no sessions to

@@ -6,19 +6,21 @@ For the owner of the repository. ADR 0023 explains why it works this way.
 
 1. On a branch, set the version with `npm version <version> --no-git-tag-version`. Give
    `CHANGELOG.md` a section `## <version> - <date>`. Merge it once CI passes.
-2. Tag the merge commit on `main` and push the tag:
+2. Ask for a held call in Claude Code and look at the question. Tests see what is sent to the
+   client, not what it shows (ADR 0025).
+3. Tag the merge commit on `main` and push the tag:
 
    ```sh
    git switch main && git pull
    git tag v<version> && git push origin v<version>
    ```
 
-3. Wait for the Release workflow. It pushes the image, stages the npm package and drafts the
+4. Wait for the Release workflow. It pushes the image, stages the npm package and drafts the
    GitHub release.
-4. Compare the staged package with what you expect, then approve it under "Staged Packages" on
+5. Compare the staged package with what you expect, then approve it under "Staged Packages" on
    npmjs.com. npm asks for your second factor.
-5. Publish the draft release on GitHub.
-6. Check what users get:
+6. Publish the draft release on GitHub.
+7. Check what users get:
 
    ```sh
    npx mcp-moat@<version> bench
@@ -33,7 +35,7 @@ A version cannot be replaced once it is on npm. If something is wrong, run
 
 - **Before the tag:** on GitHub, turn on private vulnerability reporting (Settings, Security),
   which `SECURITY.md` points to, and add a tag rule that lets only you create `v*` tags.
-- **Instead of step 4,** publish by hand from the tagged commit:
+- **Instead of step 5,** publish by hand from the tagged commit:
 
   ```sh
   npm ci
