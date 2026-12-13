@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalQuestion } from '../src/question.js';
+import { allows, approvalForm, approvalQuestion } from '../src/question.js';
 import { compileScanner } from '../src/secrets.js';
 
 const ask = (args: unknown, name = 'send_email') =>
@@ -88,5 +88,47 @@ describe('the approval question', () => {
     const question = ask({ body: `use ${token}` });
     expect(question).toContain('body: "use [redacted:github-token]"');
     expect(question).not.toContain(token);
+  });
+});
+
+describe('the approval form', () => {
+  const form = approvalForm(ask({ recipients: ['sarah@example.com'], subject: 'Lunch' }));
+
+  it('keeps the whole question in the message', () => {
+    expect(form.message).toBe(ask({ recipients: ['sarah@example.com'], subject: 'Lunch' }));
+  });
+
+  it('repeats what is sent and why in the field, for clients that shorten the message', () => {
+    expect(form.requestedSchema.properties.allow.description).toBe(
+      ['recipients: ["sarah@example.com"]', 'subject: "Lunch"', 'Why: it can send data out.'].join(
+        '\n',
+      ),
+    );
+  });
+
+  it('is filled in with no', () => {
+    expect(form.requestedSchema.properties.allow).toMatchObject({
+      enum: ['no', 'yes'],
+      default: 'no',
+    });
+  });
+
+  it.each([
+    ['says yes', { allow: 'yes' }],
+    ['leaves the field out', {}],
+    ['sends no content', undefined],
+  ])('lets the call through when an accept %s', (_, content) => {
+    expect(allows({ action: 'accept', content })).toBe(true);
+  });
+
+  it.each([
+    ['an accept that says no', { action: 'accept', content: { allow: 'no' } }],
+    ['an accept with another value', { action: 'accept', content: { allow: true } }],
+    ['an accept with no value', { action: 'accept', content: { allow: undefined } }],
+    ['a yes that was declined', { action: 'decline', content: { allow: 'yes' } }],
+    ['a yes that was cancelled', { action: 'cancel', content: { allow: 'yes' } }],
+    ['no answer', undefined],
+  ])('refuses on %s', (_, answer) => {
+    expect(allows(answer)).toBe(false);
   });
 });

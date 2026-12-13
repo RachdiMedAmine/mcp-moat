@@ -62,6 +62,46 @@ export function approvalQuestion(
   ].join('\n');
 }
 
+/** The field of the form below, and the value that lets the call through. */
+const ANSWER = 'allow';
+const YES = 'yes';
+
+/**
+ * The elicitation that puts a question to the user. A client may shorten the message: Claude
+ * Code shows its first three lines. So the one field repeats what is sent and why in its
+ * description, which is shown in full. It is filled in with "no", because pressing Enter
+ * through a form must not let a call out (ADR 0025).
+ */
+export function approvalForm(question: string) {
+  // Without the first line, which is always shown, and the last, which the field replaces.
+  const details = question.split('\n').slice(1, -1).filter(Boolean).join('\n');
+  return {
+    message: question,
+    requestedSchema: {
+      type: 'object' as const,
+      properties: {
+        [ANSWER]: {
+          type: 'string' as const,
+          title: 'Allow',
+          description: details,
+          enum: ['no', YES],
+          default: 'no',
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Whether an elicitation result lets the call through: only an explicit accept does (ADR 0004).
+ * A client that does not show the field may leave it out. If it is there, it has to say yes.
+ */
+export function allows(answer: unknown): boolean {
+  if (!isRecord(answer) || answer.action !== 'accept') return false;
+  const { content } = answer;
+  return !isRecord(content) || !(ANSWER in content) || content[ANSWER] === YES;
+}
+
 /** A model can send any argument name, so an unusual one is quoted like a value. */
 function argumentName(name: string): string {
   return /^[\w.-]{1,64}$/.test(name) ? name : shown(name);

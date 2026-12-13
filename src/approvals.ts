@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { digestOf } from './audit.js';
 import { canonical } from './canonical.js';
+import { allows, approvalForm } from './question.js';
 import { isRecord } from './refusals.js';
 
 /**
@@ -118,19 +119,14 @@ export function carriesApproval(params: Record<string, unknown>): boolean {
 /** The user's answer to mcp-moat's question, from a retried request's `inputResponses`. */
 export function approvalAnswer(inputResponses: unknown): 'accept' | 'decline' {
   const answer = isRecord(inputResponses) ? inputResponses[APPROVAL_KEY] : undefined;
-  // Anything but an explicit accept refuses, as with a 2025 elicitation (ADR 0004).
-  return isRecord(answer) && answer.action === 'accept' ? 'accept' : 'decline';
+  return allows(answer) ? 'accept' : 'decline';
 }
 
 /** The question mcp-moat embeds in an `input_required` result. */
 export function approvalRequest(question: string) {
   return {
     method: 'elicitation/create' as const,
-    params: {
-      mode: 'form' as const,
-      message: question,
-      requestedSchema: { type: 'object' as const, properties: {} },
-    },
+    params: { mode: 'form' as const, ...approvalForm(question) },
   };
 }
 

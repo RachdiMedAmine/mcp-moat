@@ -20,6 +20,7 @@ import { DeclaredArguments } from './destinations.js';
 import type { PinGate } from './pins.js';
 import type { ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
+import { allows, approvalForm } from './question.js';
 import type { Redactor } from './redactor.js';
 import {
   BLOCKED_ERROR_CODE,
@@ -453,7 +454,7 @@ class Enforcer {
       });
       this.questions.set(questionId, (answer) => {
         this.held.delete(request.id);
-        if ('result' in answer && answer.result.action === 'accept') {
+        if ('result' in answer && allows(answer.result)) {
           const unrecorded = this.guard.approved(operation, reason);
           resolve(unrecorded === undefined ? { forward: request } : { reply: refuse(unrecorded) });
           return;
@@ -472,10 +473,7 @@ class Enforcer {
           jsonrpc: '2.0',
           id: questionId,
           method: 'elicitation/create',
-          params: {
-            message: question,
-            requestedSchema: { type: 'object', properties: {} },
-          },
+          params: approvalForm(question),
         },
         request.id,
       );

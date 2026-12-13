@@ -237,6 +237,11 @@ describe('ask mode', () => {
   it.each([
     ['declines', { action: 'decline' }, /declined by the user/],
     ['cancels the question', { action: 'cancel' }, /declined by the user/],
+    [
+      'submits the form with "no"',
+      { action: 'accept', content: { allow: 'no' } },
+      /declined by the user/,
+    ],
   ])('refuses the call when the user %s', async (_, result, text) => {
     const { verdict } = await askFor((id) => ({ jsonrpc: '2.0', id, result }));
     expect(verdict).toMatchObject({ reply: { id: 3, result: { isError: true } } });

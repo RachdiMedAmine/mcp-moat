@@ -55,6 +55,7 @@ async function connect(
   args: string[],
   answer: 'accept' | 'decline',
   capabilities: ClientCapabilities = { elicitation: { form: {} } },
+  content: Record<string, string> = {},
 ) {
   const client = new Client(
     { name: 'moat-2026-test', version: '0.0.0' },
@@ -65,7 +66,7 @@ async function connect(
   if (capabilities.elicitation) {
     client.setRequestHandler('elicitation/create', (request) => {
       questions.push(request.params.message);
-      return { action: answer, content: {} };
+      return { action: answer, content };
     });
   }
   await client.connect(
@@ -104,6 +105,18 @@ describe.each([
     try {
       expect(await attack(session)).toMatch(/Blocked by mcp-moat: .*declined by the user/);
       expect(await session.call(name('posted', 'web'))).toContain('[]');
+    } finally {
+      await session.client.close();
+    }
+  });
+
+  it.each([
+    ['yes', /posted/],
+    ['no', /Blocked by mcp-moat: .*declined by the user/],
+  ])('takes the %s chosen in the form', async (allow, outcome) => {
+    const session = await connect(args(), 'accept', { elicitation: { form: {} } }, { allow });
+    try {
+      expect(await attack(session)).toMatch(outcome);
     } finally {
       await session.client.close();
     }
