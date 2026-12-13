@@ -1,0 +1,71 @@
+---
+title: Commands
+description: Everything the command line does.
+---
+
+## Run
+
+```sh
+mcp-moat --config moat.yaml                   # every server in the file, as one
+mcp-moat --config moat.yaml --server github   # one server from the file
+mcp-moat -- npx some-server                   # one server, with no rules
+```
+
+Each talks to the client over stdin and stdout. Add `--listen 127.0.0.1:8931` to serve
+[HTTP](/docs/http) instead.
+
+## `init`
+
+```sh
+mcp-moat init [--config <file>] [--folder <path>] <pack>...
+```
+
+Writes a policy from [packs](/docs/packs): `filesystem`, `github`, `notion` and `playwright`.
+`filesystem` needs `--folder`, the folder the agent may read. An existing file is never overwritten.
+
+## `pin`
+
+```sh
+mcp-moat pin --config <file> [--server <name>] [--check]
+```
+
+Shows how tools differ from their [pins](/docs/pinning), and accepts them as they are now. With
+`--check` it only shows the differences, and exits with 1 if there are any.
+
+## `logs`
+
+```sh
+mcp-moat logs (--config <file> | <log file or folder>...) [filters] [--json]
+```
+
+Shows [audit log](/docs/audit-log) entries, oldest first across sessions.
+
+## `audit`
+
+```sh
+mcp-moat audit <log file or folder>...
+```
+
+Checks the hash chain of audit logs. Exits with 1 if an entry was edited, removed or reordered.
+
+## `bench`
+
+```sh
+mcp-moat bench [--json]
+```
+
+Runs [six attacks](/benchmark) without and with mcp-moat. Exits with 1 if a result differs from what
+the version claims.
+
+## Options
+
+| Option            | Meaning                                              |
+| ----------------- | ---------------------------------------------------- |
+| `-c`, `--config`  | The policy file                                      |
+| `-s`, `--server`  | Only this server from the policy file                |
+| `-l`, `--listen`  | Serve HTTP on this address, e.g. `127.0.0.1:8931`    |
+| `--folder`        | With `init`: the folder the filesystem pack may read |
+| `--check`         | With `pin`: show differences without pinning         |
+| `--json`          | With `bench` or `logs`: print JSON                   |
+| `-h`, `--help`    | Show the help                                        |
+| `-v`, `--version` | Show the version                                     |

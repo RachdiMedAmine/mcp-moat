@@ -1,0 +1,93 @@
+---
+title: moat.yaml
+description: Every key, its default, and how rules are matched.
+---
+
+mcp-moat stops with an error on a key or value it does not know, so a typo cannot silently weaken a
+policy.
+
+```yaml title="moat.yaml"
+session:
+  trifecta: ask
+
+servers:
+  github:
+    command: npx -y some-github-server
+    env: [GITHUB_TOKEN]
+    tools:
+      issue_read: { labels: [untrusted] }
+      get_file_contents: { labels: [private] }
+      create_issue: { labels: [egress], args: { repo: 'myorg/*' } }
+  files:
+    command: npx -y @modelcontextprotocol/server-filesystem /home/me/projects
+    tools:
+      read_text_file: { labels: [private], args: { path: '~/projects/**' } }
+      write_file: deny
+  web:
+    command: [uvx, mcp-server-fetch]
+    labels: [untrusted, egress]
+    unlisted: allow
+```
+
+## Top level
+
+| Key                | Default            | Meaning                                                             |
+| ------------------ | ------------------ | ------------------------------------------------------------------- |
+| `session.trifecta` | `block`            | `block`, `ask` or `log`. See [the session rule](/docs/session-rule) |
+| `servers`          | required           | The servers, by name                                                |
+| `redaction`        | on                 | See [secret redaction](/docs/redaction)                             |
+| `audit`            | on                 | See [audit log](/docs/audit-log)                                    |
+| `pins`             | `<name>.pins.json` | The pin file, relative to the config                                |
+
+## Servers
+
+A name has 1 to 32 letters, digits or `-`.
+
+| Key            | Default   | Meaning                                                            |
+| -------------- | --------- | ------------------------------------------------------------------ |
+| `command`      |           | How to start it: a string split on spaces, or a list               |
+| `url`          |           | A remote server, in place of `command`. See [HTTP](/docs/http)     |
+| `headers`      | none      | Sent to a remote server. `${NAME}` is read from the environment    |
+| `env`          | none      | Variables meant for this server alone                              |
+| `labels`       | none      | Apply to everything the server offers                              |
+| `unlisted`     | `deny`    | What happens to tools you do not mention                           |
+| `tools`        | none      | Rules by tool name                                                 |
+| `descriptions` | `trusted` | `untrusted` makes the server's own texts count towards the session |
+| `resources`    | `deny`    | `allow`, or `{ labels: [...] }`                                    |
+| `prompts`      | `deny`    | `allow`, or `{ labels: [...] }`                                    |
+| `sampling`     | `deny`    | Whether the server may have your client's model write text for it  |
+| `pinning`      | `block`   | `block`, `log` or `off`. See [pinning](/docs/pinning)              |
+| `redaction`    | `on`      | `off` exempts a server whose job is to hand out secrets            |
+
+Use a list for `command` when an argument contains a space.
+
+Servers inherit your environment, except for variables another server claims with `env` or uses in its
+`headers`. mcp-moat does not start if a variable listed under `env` is unset.
+
+## Tools
+
+A rule is `allow`, `deny`, or a set of conditions:
+
+| Key      | Meaning                                                       |
+| -------- | ------------------------------------------------------------- |
+| `labels` | `untrusted`, `private`, `egress`                              |
+| `args`   | What the arguments may be                                     |
+| `to`     | Where calls send data. See [destinations](/docs/destinations) |
+
+Denied tools are removed from the list the client sees, and calls to them are refused with a message
+the model can read.
+
+## Argument rules
+
+`args` takes a glob, or a list of globs, for each top-level argument:
+
+```yaml
+read_text_file:
+  args: { path: ['~/projects/**', '~/notes/*.md'] }
+```
+
+Patterns that start with `/`, `~/` or a drive letter are matched as paths, after `..` is resolved, so
+`~/projects/../.ssh/id_rsa` is refused.
+
+Path rules judge the path as written. A symlink inside the folder that points outside it is not
+noticed.

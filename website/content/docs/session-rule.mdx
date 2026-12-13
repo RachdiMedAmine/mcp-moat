@@ -1,0 +1,89 @@
+---
+title: The session rule
+description: Three labels, one session, and what happens when they meet.
+---
+
+## Labels
+
+| Label       | Put it on a tool that                                    | For example                                   |
+| ----------- | -------------------------------------------------------- | --------------------------------------------- |
+| `untrusted` | returns text a stranger could have written               | reading an issue, an email, a web page        |
+| `private`   | returns data an outsider should not see                  | reading a file, a private repository, a table |
+| `egress`    | passes what it is given to a place an outsider might see | commenting, sending mail, opening an address  |
+
+A tool can carry several. Reading an inbox is `untrusted` and `private`. Fetching a page is
+`untrusted` and `egress`, because the address itself can carry data out.
+
+```yaml
+servers:
+  github:
+    command: [npx, -y, some-github-server]
+    tools:
+      issue_read: { labels: [untrusted] }
+      get_file_contents: { labels: [private] }
+      add_issue_comment: { labels: [egress] }
+```
+
+A server's own `labels` apply to everything it offers, and a tool's labels add to them.
+
+## The rule
+
+Once a session has used something `untrusted` and something `private`, a call labelled `egress` is
+handled by `session.trifecta`.
+
+- The order of the first two does not matter.
+- A call is judged before its own labels count, so the first fetch of a session goes through.
+- A session ends when the client disconnects. The next one starts clean.
+
+## The three modes
+
+```yaml
+session:
+  trifecta: ask # or block, or log
+```
+
+`ask` puts the call in front of you: where it goes, what it holds, and which tools brought in what.
+Only an explicit yes lets it through. Declining, cancelling, an error, or a client that cannot ask
+all refuse it.
+
+`block` refuses, and tells the model why. This is the default when the key is missing.
+
+`log` lets the call through and writes the reason to stderr and to the [audit log](/docs/audit-log).
+It shows what `ask` would ask before you switch it on.
+
+<Callout title="Choosing a mode">
+  `block` suits a session that should never send anything out after reading private data. For an
+  assistant that handles mail, calendars or chat, `ask` is the workable one. In a replay of 97
+  everyday tasks, `block` stopped [33 to 39 of them](/benchmark#ordinary-work).
+</Callout>
+
+## The question
+
+Whoever wrote the arguments may be the attacker, so mcp-moat shows each on one quoted line, where it
+cannot pass for mcp-moat's own words. Characters that hide or reorder text are written out, and a
+destination with letters from another alphabet gets a warning. Long values are shortened, with a note
+saying how much is missing. Destinations are never shortened.
+
+## Descriptions count too
+
+A model reads a tool's description before any call, so an instruction can hide there. For a server
+whose author you have not vetted:
+
+```yaml
+servers:
+  calculator:
+    command: [npx, -y, some-calculator]
+    descriptions: untrusted
+    labels: [egress]
+```
+
+Its descriptions then count as untrusted content as soon as the client receives them.
+
+## Resources and prompts
+
+Both are denied by default. Allow them with labels, so that reading one counts:
+
+```yaml
+resources: { labels: [private] }
+prompts: deny
+```

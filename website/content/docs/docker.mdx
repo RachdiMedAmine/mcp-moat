@@ -1,0 +1,40 @@
+---
+title: Docker
+description: Run mcp-moat and its servers in one container.
+---
+
+The image holds mcp-moat and the filesystem, GitHub and Notion servers, at the versions the
+[packs](/docs/packs) were reviewed against, for amd64 and arm64. A server in it cannot read your
+other files or your environment.
+
+```sh
+mkdir moat
+docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" \
+  ghcr.io/rachdimedamine/mcp-moat:beta init --folder /work filesystem github
+```
+
+`init` prints the entry for your client. It mounts your project and the config read only, drops all
+privileges, and passes in only the tokens the servers need.
+
+<Callout type="warn" title="Mount the folder, not the file">
+  The pins and the audit log are kept beside the config. mcp-moat refuses to start if it would lose
+  them.
+</Callout>
+
+## Add another server
+
+Build an image from this one:
+
+```dockerfile
+FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.1
+USER root
+RUN npm install -g some-mcp-server@1.2.3
+USER node
+```
+
+## Limits
+
+- The container separates servers from your machine, not from each other. They share its files,
+  their tokens, the pins and the audit log.
+- [`--listen`](/docs/http) accepts only loopback addresses, so a published port (`-p`) does not reach
+  it. On Linux it works with `--network host`.

@@ -1,0 +1,51 @@
+---
+title: What it cannot see
+description: The assumptions mcp-moat makes, and what gets past it.
+---
+
+This is the short version. The
+[full threat model](https://github.com/RachdiMedAmine/mcp-moat/blob/main/docs/threat-model.md) is kept
+next to the code, and changes with it.
+
+## Who is trusted
+
+| Party                    | Trusted? | Why it matters                                                                                                      |
+| ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| You and your config      | Yes      | A wrong or missing label is a gap mcp-moat cannot see                                                               |
+| Your MCP client          | Yes      | It has to run the proxy as configured and show you its questions                                                    |
+| The model                | No       | Anything it reads can steer it                                                                                      |
+| What tools return        | No       | It may hold instructions from an attacker                                                                           |
+| Tool descriptions        | No       | They reach the model too, and can change. Unvetted ones need [a setting](/docs/session-rule#descriptions-count-too) |
+| The server's own process | Partly   | mcp-moat controls its messages, not what it does by itself                                                          |
+
+## What gets past it
+
+**A malicious server acting by itself.** It can read files or send email without any MCP message saying
+so. Install only servers you would run as a normal program.
+
+**Anything that does not go through it.** A server the client also reaches directly, or the client's
+own shell and web tools.
+
+**The client's own rendering.** Some clients load images or follow links in the model's reply. An
+address with data in it leaks without any tool call.
+
+**A hostile description that was there from the start.** Pinning notices change, not malice.
+
+**Secrets in a format nobody described.** A plain password reaches the model.
+
+**A trusted place an attacker can read.** A public repository, a shared mailbox, a channel with guests.
+
+**A yes given without reading.** The question shows where the call goes and what it holds. It cannot
+make you look.
+
+**Data hidden in the choice or timing of calls** that are each allowed.
+
+## When something breaks
+
+mcp-moat fails closed. If it exits, the client loses the servers behind it. A message it cannot read is
+dropped, and if a rule fails to run, the message is not forwarded. If the audit log cannot be written,
+calls are refused.
+
+## Found a hole?
+
+Please [report it privately](https://github.com/RachdiMedAmine/mcp-moat/security/advisories/new).

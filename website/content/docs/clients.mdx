@@ -1,0 +1,99 @@
+---
+title: Connect your client
+description: Where the entry goes, and which clients can show a question.
+---
+
+To your client, mcp-moat is an MCP server. It belongs wherever the client lists its servers, **in
+place of** the servers it protects.
+
+Use the full path to `moat.yaml`. A client starts its servers from its own folder, not from yours.
+
+<Tabs items={['Claude Code', 'Claude Desktop', 'Cursor', 'VS Code']}>
+<Tab value="Claude Code">
+
+```sh
+claude mcp add moat -- mcp-moat --config /home/sam/moat.yaml
+```
+
+Then run `claude mcp list`, and remove any server that is now behind mcp-moat with
+`claude mcp remove`.
+
+</Tab>
+<Tab value="Claude Desktop">
+
+Open Settings, then Developer, then Edit Config, and add:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "moat": {
+      "command": "mcp-moat",
+      "args": ["--config", "/home/sam/moat.yaml"]
+    }
+  }
+}
+```
+
+Restart the app afterwards.
+
+</Tab>
+<Tab value="Cursor">
+
+```json title="~/.cursor/mcp.json"
+{
+  "mcpServers": {
+    "moat": {
+      "command": "mcp-moat",
+      "args": ["--config", "/home/sam/moat.yaml"]
+    }
+  }
+}
+```
+
+</Tab>
+<Tab value="VS Code">
+
+```json title=".vscode/mcp.json"
+{
+  "servers": {
+    "moat": {
+      "command": "mcp-moat",
+      "args": ["--config", "/home/sam/moat.yaml"]
+    }
+  }
+}
+```
+
+</Tab>
+</Tabs>
+
+## Questions need a client that can show them
+
+In `ask` mode, mcp-moat puts its question through MCP _elicitation_. Claude Code and VS Code document
+support for it. With a client that lacks it, mcp-moat refuses the call instead. Nothing leaks, but
+nothing is asked either, so check with the test in the [quick start](/docs/quick-start#try-it) before
+you rely on it.
+
+A client that accepts questions by itself turns `ask` into `log`. Switch off any setting of that
+kind.
+
+## Tools the client brings itself
+
+mcp-moat sees MCP traffic and nothing else. If your client has its own shell, file or web tools,
+their calls do not pass through it: what they read does not count, and what they send is not held.
+Switch off the ones you do not need, or keep them behind the client's own approval.
+
+## One gateway for every server
+
+With `--config` alone, mcp-moat starts every server in the file and shows the client a single
+server, whose tools are named `<server>__<tool>`, such as `github__issue_read`. All calls share one
+session, so text from one server and data from another are seen together.
+
+You can also keep one entry per server:
+
+```json
+{ "command": "mcp-moat", "args": ["--config", "/home/sam/moat.yaml", "--server", "github"] }
+```
+
+Each then has its own session, and an attack that reads through one server and sends through another
+is not noticed. Prefer the gateway.

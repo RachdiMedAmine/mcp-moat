@@ -1,0 +1,48 @@
+---
+title: Questions
+description: Short answers to what comes up first.
+---
+
+## Does it detect prompt injection?
+
+No. It does not read text and judge it. It follows where data came from and where it is about to go,
+however the instruction was worded. A detection model was planned and dropped;
+[ADR 0021](https://github.com/RachdiMedAmine/mcp-moat/blob/main/docs/decisions/0021-no-detection-model.md)
+says why.
+
+## Does it send my data anywhere?
+
+No. It runs on your machine, and talks to your client and to the servers in your config. There is no
+account and no telemetry.
+
+## It asks too often. What can I do?
+
+- Name the places that are safe to write to as [trusted destinations](/docs/destinations).
+- Start a new session for a new task. The session rule only knows the current one.
+- Check the labels. A tool that returns nothing private does not need `private`.
+
+`mcp-moat logs --config moat.yaml --decision asked` shows which calls were asked about.
+
+## Why was my call refused without a question?
+
+Either `session.trifecta` is `block`, or your client cannot show questions. See
+[connect your client](/docs/clients#questions-need-a-client-that-can-show-them). A call that carries a
+known secret format is refused too, whatever the mode.
+
+## A tool is missing from my client
+
+It is denied, not listed in the policy, or withheld because its definition changed. Run
+`mcp-moat pin --config moat.yaml --check` to see changes, and look at the server's `tools` for the
+rest.
+
+## How is it different from other MCP gateways?
+
+Most gateways check one call at a time. Of the six we tried, only Pipelock also stops attacks that
+combine allowed calls. It inspects web traffic as well and covers more ground. mcp-moat concentrates on
+one session across all servers, and on asking you well. [The comparison](/benchmark#other-gateways) has
+the versions, settings and reasons.
+
+## Can I use it at work?
+
+It is a beta maintained by one person, under Apache-2.0. Read the [threat model](/docs/threat-model),
+try it in `log` mode first, and do not make it your only protection.

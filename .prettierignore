@@ -2,5 +2,9 @@ dist/
 coverage/
 package-lock.json
 build/
+website/.next/
+website/.source/
+website/out/
+website/next-env.d.ts
 bench/replay/tasks.json
 packs/record/tools.json

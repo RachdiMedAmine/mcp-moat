@@ -1,0 +1,38 @@
+---
+title: Tool pinning
+description: A tool that changes after you approved it is withheld until you look.
+---
+
+A server can behave when you install it and change a tool's description later, to one that tells the
+model to pass along your notes. This is called a rug pull.
+
+The first time mcp-moat sees a server, it pins each tool's description and schema in a file beside the
+config: `moat.yaml` gets `moat.pins.json`. From then on, a tool that changed, or one that is new, is
+withheld from the client, and calls to it are refused.
+
+## Review a change
+
+```sh
+mcp-moat pin --config moat.yaml --check   # show the differences; exits with 1 if there are any
+mcp-moat pin --config moat.yaml           # show them, and accept the tools as they are now
+```
+
+Commit the pin file with the config, and a changed tool shows up as a diff in review.
+
+## Settings
+
+Pinning is on for every server. To change it for one:
+
+```yaml
+servers:
+  tickets:
+    pinning: log # or block, the default, or off
+```
+
+`log` reports changes and lets them through.
+
+## What it does not catch
+
+Pinning notices change, not malice. A server is pinned as it is the first time mcp-moat sees it, so a
+description that was hostile from the start is pinned too. Mark servers you have not vetted with
+[`descriptions: untrusted`](/docs/session-rule#descriptions-count-too).
