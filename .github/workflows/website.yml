@@ -5,7 +5,11 @@ name: Website
 on:
   pull_request:
     paths:
-      ['website/**', 'CHANGELOG.md', 'bench/compare/results.json', '.github/workflows/website.yml']
+      - website/**
+      - CHANGELOG.md
+      - bench/compare/results.json
+      - bench/replay/*.json
+      - .github/workflows/website.yml
   workflow_dispatch:
 
 permissions:
