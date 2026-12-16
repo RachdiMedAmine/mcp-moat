@@ -349,13 +349,16 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats, 0030 for the MCPMark replay.
 
 ## Roadmap
 
 [CHANGELOG.md](CHANGELOG.md) lists what is there. Next:
 
-- What people who try the beta run into, above all how often `ask` mode asks.
+- Fewer questions where they are not needed. Replaying 9,445 recorded agent runs through the
+  packs (docs/benchmark.md, "Agents at work") shows that trusting your own repository removes
+  nearly all of them on GitHub, while the Notion pack asks in most runs.
+- What people who try the beta run into.
 - OAuth for remote servers.
 
 A model that detects injections was planned and dropped; ADR 0021 says why.

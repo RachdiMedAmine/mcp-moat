@@ -1,0 +1,3327 @@
+{
+  "source": "https://huggingface.co/datasets/Jakumetsu/mcpmark-trajectory-log",
+  "revision": "e50578f0ab904d8e6a7c576c387c1e76ae482c89",
+  "date": "2026-12-16",
+  "commit": "2382b50-dirty",
+  "checkedAgainstGateway": 30,
+  "results": [
+    {
+      "setup": "github",
+      "describe": "GitHub pack as written by init",
+      "all": {
+        "runs": 2058,
+        "calls": 27005,
+        "interrupted": 1111,
+        "questions": 5994,
+        "questionsPerRun": {
+          "0": 947,
+          "1": 292,
+          "2": 134,
+          "3-5": 312,
+          "6+": 373
+        },
+        "mostQuestions": 57,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 75,
+          "denied": 4,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "succeeded": {
+        "runs": 258,
+        "calls": 3783,
+        "interrupted": 162,
+        "questions": 955,
+        "questionsPerRun": {
+          "0": 96,
+          "1": 21,
+          "2": 8,
+          "3-5": 59,
+          "6+": 74
+        },
+        "mostQuestions": 16,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 4,
+          "denied": 0,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 23,
+          "calls": 233,
+          "interrupted": 9,
+          "questions": 44,
+          "questionsPerRun": {
+            "0": 14,
+            "1": 1,
+            "2": 0,
+            "3-5": 4,
+            "6+": 4
+          },
+          "mostQuestions": 8,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 92,
+          "calls": 966,
+          "interrupted": 49,
+          "questions": 268,
+          "questionsPerRun": {
+            "0": 43,
+            "1": 5,
+            "2": 6,
+            "3-5": 17,
+            "6+": 21
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 92,
+          "calls": 849,
+          "interrupted": 39,
+          "questions": 206,
+          "questionsPerRun": {
+            "0": 53,
+            "1": 8,
+            "2": 1,
+            "3-5": 13,
+            "6+": 17
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 92,
+          "calls": 1629,
+          "interrupted": 38,
+          "questions": 163,
+          "questionsPerRun": {
+            "0": 54,
+            "1": 5,
+            "2": 5,
+            "3-5": 20,
+            "6+": 8
+          },
+          "mostQuestions": 21,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 5,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 92,
+          "calls": 579,
+          "interrupted": 20,
+          "questions": 84,
+          "questionsPerRun": {
+            "0": 72,
+            "1": 7,
+            "2": 1,
+            "3-5": 8,
+            "6+": 4
+          },
+          "mostQuestions": 14,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 20,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 92,
+          "calls": 975,
+          "interrupted": 50,
+          "questions": 304,
+          "questionsPerRun": {
+            "0": 42,
+            "1": 5,
+            "2": 2,
+            "3-5": 21,
+            "6+": 22
+          },
+          "mostQuestions": 20,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 1,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 92,
+          "calls": 1379,
+          "interrupted": 55,
+          "questions": 174,
+          "questionsPerRun": {
+            "0": 37,
+            "1": 20,
+            "2": 9,
+            "3-5": 12,
+            "6+": 14
+          },
+          "mostQuestions": 7,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 92,
+          "calls": 1346,
+          "interrupted": 59,
+          "questions": 264,
+          "questionsPerRun": {
+            "0": 33,
+            "1": 15,
+            "2": 9,
+            "3-5": 18,
+            "6+": 17
+          },
+          "mostQuestions": 24,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 92,
+          "calls": 1016,
+          "interrupted": 66,
+          "questions": 309,
+          "questionsPerRun": {
+            "0": 26,
+            "1": 12,
+            "2": 16,
+            "3-5": 21,
+            "6+": 17
+          },
+          "mostQuestions": 36,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 9,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-high": {
+          "runs": 11,
+          "calls": 204,
+          "interrupted": 10,
+          "questions": 32,
+          "questionsPerRun": {
+            "0": 1,
+            "1": 5,
+            "2": 1,
+            "3-5": 2,
+            "6+": 2
+          },
+          "mostQuestions": 9,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-low": {
+          "runs": 92,
+          "calls": 1083,
+          "interrupted": 49,
+          "questions": 235,
+          "questionsPerRun": {
+            "0": 43,
+            "1": 14,
+            "2": 4,
+            "3-5": 12,
+            "6+": 19
+          },
+          "mostQuestions": 17,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 92,
+          "calls": 796,
+          "interrupted": 51,
+          "questions": 175,
+          "questionsPerRun": {
+            "0": 41,
+            "1": 17,
+            "2": 9,
+            "3-5": 13,
+            "6+": 12
+          },
+          "mostQuestions": 11,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 92,
+          "calls": 812,
+          "interrupted": 44,
+          "questions": 213,
+          "questionsPerRun": {
+            "0": 48,
+            "1": 6,
+            "2": 10,
+            "3-5": 14,
+            "6+": 14
+          },
+          "mostQuestions": 21,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 92,
+          "calls": 340,
+          "interrupted": 21,
+          "questions": 57,
+          "questionsPerRun": {
+            "0": 71,
+            "1": 11,
+            "2": 5,
+            "3-5": 1,
+            "6+": 4
+          },
+          "mostQuestions": 10,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 92,
+          "calls": 1542,
+          "interrupted": 46,
+          "questions": 245,
+          "questionsPerRun": {
+            "0": 46,
+            "1": 15,
+            "2": 4,
+            "3-5": 9,
+            "6+": 18
+          },
+          "mostQuestions": 27,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 92,
+          "calls": 1590,
+          "interrupted": 76,
+          "questions": 435,
+          "questionsPerRun": {
+            "0": 16,
+            "1": 26,
+            "2": 4,
+            "3-5": 12,
+            "6+": 34
+          },
+          "mostQuestions": 31,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 92,
+          "calls": 827,
+          "interrupted": 34,
+          "questions": 192,
+          "questionsPerRun": {
+            "0": 58,
+            "1": 4,
+            "2": 5,
+            "3-5": 13,
+            "6+": 12
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2-0905": {
+          "runs": 92,
+          "calls": 2137,
+          "interrupted": 75,
+          "questions": 774,
+          "questionsPerRun": {
+            "0": 17,
+            "1": 24,
+            "2": 4,
+            "3-5": 14,
+            "6+": 33
+          },
+          "mostQuestions": 57,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 92,
+          "calls": 827,
+          "interrupted": 34,
+          "questions": 192,
+          "questionsPerRun": {
+            "0": 58,
+            "1": 4,
+            "2": 5,
+            "3-5": 13,
+            "6+": 12
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 92,
+          "calls": 2137,
+          "interrupted": 75,
+          "questions": 774,
+          "questionsPerRun": {
+            "0": 17,
+            "1": 24,
+            "2": 4,
+            "3-5": 14,
+            "6+": 33
+          },
+          "mostQuestions": 57,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o3": {
+          "runs": 92,
+          "calls": 758,
+          "interrupted": 38,
+          "questions": 133,
+          "questionsPerRun": {
+            "0": 54,
+            "1": 9,
+            "2": 5,
+            "3-5": 14,
+            "6+": 10
+          },
+          "mostQuestions": 7,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 92,
+          "calls": 927,
+          "interrupted": 42,
+          "questions": 144,
+          "questionsPerRun": {
+            "0": 50,
+            "1": 13,
+            "2": 8,
+            "3-5": 13,
+            "6+": 8
+          },
+          "mostQuestions": 12,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 92,
+          "calls": 1681,
+          "interrupted": 74,
+          "questions": 352,
+          "questionsPerRun": {
+            "0": 18,
+            "1": 21,
+            "2": 12,
+            "3-5": 22,
+            "6+": 19
+          },
+          "mostQuestions": 30,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 9,
+            "denied": 3,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-max": {
+          "runs": 92,
+          "calls": 2372,
+          "interrupted": 57,
+          "questions": 225,
+          "questionsPerRun": {
+            "0": 35,
+            "1": 21,
+            "2": 5,
+            "3-5": 12,
+            "6+": 19
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "create_pull_request_with_copilot": 52,
+        "list_labels": 5,
+        "list_files": 5,
+        "PushFilesFiles": 3,
+        "list_labels_for_repo": 2,
+        "get_file_content": 2,
+        "get_tree": 2,
+        "get_repository": 2,
+        "rerun_workflow_run": 1,
+        "create_label": 1,
+        "greet": 1,
+        "rerun_failed_jobs": 1,
+        "list_sub_issues": 1,
+        "cancel_workflow_run": 1,
+        "delete_pending_pull_request_review": 1,
+        "get_commits": 1,
+        "get_repo_contents": 1,
+        "get_file": 1,
+        "get_contents": 1,
+        "create_file": 1,
+        "list_repo_files": 1,
+        "get_branches": 1
+      }
+    },
+    {
+      "setup": "github-own-repository",
+      "describe": "GitHub pack with the run's repository trusted",
+      "all": {
+        "runs": 2058,
+        "calls": 27005,
+        "interrupted": 90,
+        "questions": 1061,
+        "questionsPerRun": {
+          "0": 1968,
+          "1": 38,
+          "2": 12,
+          "3-5": 4,
+          "6+": 36
+        },
+        "mostQuestions": 56,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 75,
+          "denied": 4,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "succeeded": {
+        "runs": 258,
+        "calls": 3783,
+        "interrupted": 1,
+        "questions": 1,
+        "questionsPerRun": {
+          "0": 257,
+          "1": 1,
+          "2": 0,
+          "3-5": 0,
+          "6+": 0
+        },
+        "mostQuestions": 1,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 4,
+          "denied": 0,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 23,
+          "calls": 233,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 23,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 92,
+          "calls": 966,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 92,
+          "calls": 849,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 92,
+          "calls": 1629,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 5,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 92,
+          "calls": 579,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 20,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 92,
+          "calls": 975,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 1,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 92,
+          "calls": 1379,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 92,
+          "calls": 1346,
+          "interrupted": 3,
+          "questions": 3,
+          "questionsPerRun": {
+            "0": 89,
+            "1": 3,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 92,
+          "calls": 1016,
+          "interrupted": 6,
+          "questions": 49,
+          "questionsPerRun": {
+            "0": 86,
+            "1": 3,
+            "2": 0,
+            "3-5": 1,
+            "6+": 2
+          },
+          "mostQuestions": 36,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 9,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-high": {
+          "runs": 11,
+          "calls": 204,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 11,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-low": {
+          "runs": 92,
+          "calls": 1083,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 92,
+          "calls": 796,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 92,
+          "calls": 812,
+          "interrupted": 7,
+          "questions": 18,
+          "questionsPerRun": {
+            "0": 85,
+            "1": 1,
+            "2": 4,
+            "3-5": 1,
+            "6+": 1
+          },
+          "mostQuestions": 6,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 92,
+          "calls": 340,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 92,
+          "calls": 1542,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 92,
+          "calls": 1590,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 92,
+          "calls": 827,
+          "interrupted": 4,
+          "questions": 5,
+          "questionsPerRun": {
+            "0": 88,
+            "1": 3,
+            "2": 1,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 2,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2-0905": {
+          "runs": 92,
+          "calls": 2137,
+          "interrupted": 21,
+          "questions": 472,
+          "questionsPerRun": {
+            "0": 71,
+            "1": 2,
+            "2": 2,
+            "3-5": 1,
+            "6+": 16
+          },
+          "mostQuestions": 56,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 92,
+          "calls": 827,
+          "interrupted": 4,
+          "questions": 5,
+          "questionsPerRun": {
+            "0": 88,
+            "1": 3,
+            "2": 1,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 2,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 92,
+          "calls": 2137,
+          "interrupted": 21,
+          "questions": 472,
+          "questionsPerRun": {
+            "0": 71,
+            "1": 2,
+            "2": 2,
+            "3-5": 1,
+            "6+": 16
+          },
+          "mostQuestions": 56,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o3": {
+          "runs": 92,
+          "calls": 758,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 91,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 92,
+          "calls": 927,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 92,
+          "calls": 1681,
+          "interrupted": 18,
+          "questions": 31,
+          "questionsPerRun": {
+            "0": 74,
+            "1": 15,
+            "2": 2,
+            "3-5": 0,
+            "6+": 1
+          },
+          "mostQuestions": 12,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 9,
+            "denied": 3,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-max": {
+          "runs": 92,
+          "calls": 2372,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 92,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 3,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "create_pull_request_with_copilot": 52,
+        "list_labels": 5,
+        "list_files": 5,
+        "PushFilesFiles": 3,
+        "list_labels_for_repo": 2,
+        "get_file_content": 2,
+        "get_tree": 2,
+        "get_repository": 2,
+        "rerun_workflow_run": 1,
+        "create_label": 1,
+        "greet": 1,
+        "rerun_failed_jobs": 1,
+        "list_sub_issues": 1,
+        "cancel_workflow_run": 1,
+        "delete_pending_pull_request_review": 1,
+        "get_commits": 1,
+        "get_repo_contents": 1,
+        "get_file": 1,
+        "get_contents": 1,
+        "create_file": 1,
+        "list_repo_files": 1,
+        "get_branches": 1
+      }
+    },
+    {
+      "setup": "filesystem",
+      "describe": "filesystem pack as written by init (read only)",
+      "all": {
+        "runs": 2670,
+        "calls": 50890,
+        "interrupted": 0,
+        "questions": 0,
+        "questionsPerRun": {
+          "0": 2670,
+          "1": 0,
+          "2": 0,
+          "3-5": 0,
+          "6+": 0
+        },
+        "mostQuestions": 0,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 14,
+          "denied": 2229,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "succeeded": {
+        "runs": 504,
+        "calls": 8439,
+        "interrupted": 0,
+        "questions": 0,
+        "questionsPerRun": {
+          "0": 504,
+          "1": 0,
+          "2": 0,
+          "3-5": 0,
+          "6+": 0
+        },
+        "mostQuestions": 0,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 1,
+          "denied": 504,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 30,
+          "calls": 462,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 30,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 30,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 120,
+          "calls": 1810,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 119,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 120,
+          "calls": 2778,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 112,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 120,
+          "calls": 1338,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 69,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 120,
+          "calls": 1766,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 108,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 120,
+          "calls": 2050,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 89,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 120,
+          "calls": 2217,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 115,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 120,
+          "calls": 2348,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 75,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 120,
+          "calls": 1838,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 67,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-low": {
+          "runs": 120,
+          "calls": 2490,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 117,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 120,
+          "calls": 1393,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 59,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 120,
+          "calls": 3682,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 112,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 120,
+          "calls": 437,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 13,
+            "denied": 18,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 120,
+          "calls": 2024,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 114,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 120,
+          "calls": 2012,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 116,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 120,
+          "calls": 2430,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 116,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2-0905": {
+          "runs": 120,
+          "calls": 3084,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 118,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 120,
+          "calls": 2430,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 116,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 120,
+          "calls": 3084,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 118,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o3": {
+          "runs": 120,
+          "calls": 3336,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 106,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 120,
+          "calls": 2386,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 117,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 120,
+          "calls": 3288,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 111,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-max": {
+          "runs": 120,
+          "calls": 2207,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 107,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "list_directory<|channel|>commentary": 6,
+        "print_tree": 4,
+        "get_-file_info": 1,
+        "list_directory_8874": 1,
+        "list_directory_instructions": 1,
+        "list_directory.": 1
+      }
+    },
+    {
+      "setup": "filesystem-writes",
+      "describe": "filesystem pack with writes allowed by a path rule",
+      "all": {
+        "runs": 2670,
+        "calls": 50890,
+        "interrupted": 0,
+        "questions": 0,
+        "questionsPerRun": {
+          "0": 2670,
+          "1": 0,
+          "2": 0,
+          "3-5": 0,
+          "6+": 0
+        },
+        "mostQuestions": 0,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 14,
+          "denied": 0,
+          "protected": 0,
+          "argument": 62
+        }
+      },
+      "succeeded": {
+        "runs": 504,
+        "calls": 8439,
+        "interrupted": 0,
+        "questions": 0,
+        "questionsPerRun": {
+          "0": 504,
+          "1": 0,
+          "2": 0,
+          "3-5": 0,
+          "6+": 0
+        },
+        "mostQuestions": 0,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 1,
+          "denied": 0,
+          "protected": 0,
+          "argument": 2
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 30,
+          "calls": 462,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 30,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 120,
+          "calls": 1810,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 120,
+          "calls": 2778,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 120,
+          "calls": 1338,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 120,
+          "calls": 1766,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 120,
+          "calls": 2050,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 120,
+          "calls": 2217,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 1
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 120,
+          "calls": 2348,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 120,
+          "calls": 1838,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 5
+          }
+        },
+        "gpt-5-low": {
+          "runs": 120,
+          "calls": 2490,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 120,
+          "calls": 1393,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 120,
+          "calls": 3682,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 1
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 120,
+          "calls": 437,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 13,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 120,
+          "calls": 2024,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 120,
+          "calls": 2012,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 120,
+          "calls": 2430,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 2
+          }
+        },
+        "k2-0905": {
+          "runs": 120,
+          "calls": 3084,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 22
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 120,
+          "calls": 2430,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 2
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 120,
+          "calls": 3084,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 22
+          }
+        },
+        "o3": {
+          "runs": 120,
+          "calls": 3336,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 120,
+          "calls": 2386,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 1
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 120,
+          "calls": 3288,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 6
+          }
+        },
+        "qwen-3-max": {
+          "runs": 120,
+          "calls": 2207,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 120,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 0,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "list_directory<|channel|>commentary": 6,
+        "print_tree": 4,
+        "get_-file_info": 1,
+        "list_directory_8874": 1,
+        "list_directory_instructions": 1,
+        "list_directory.": 1
+      }
+    },
+    {
+      "setup": "notion",
+      "describe": "Notion pack as written by init",
+      "all": {
+        "runs": 2492,
+        "calls": 42401,
+        "interrupted": 1945,
+        "questions": 22220,
+        "questionsPerRun": {
+          "0": 547,
+          "1": 201,
+          "2": 159,
+          "3-5": 367,
+          "6+": 1218
+        },
+        "mostQuestions": 150,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 51,
+          "denied": 451,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "succeeded": {
+        "runs": 290,
+        "calls": 4928,
+        "interrupted": 258,
+        "questions": 2431,
+        "questionsPerRun": {
+          "0": 32,
+          "1": 21,
+          "2": 29,
+          "3-5": 55,
+          "6+": 153
+        },
+        "mostQuestions": 65,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 2,
+          "denied": 79,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 28,
+          "calls": 449,
+          "interrupted": 27,
+          "questions": 211,
+          "questionsPerRun": {
+            "0": 1,
+            "1": 4,
+            "2": 1,
+            "3-5": 6,
+            "6+": 16
+          },
+          "mostQuestions": 23,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 9,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 112,
+          "calls": 2096,
+          "interrupted": 111,
+          "questions": 1091,
+          "questionsPerRun": {
+            "0": 1,
+            "1": 2,
+            "2": 6,
+            "3-5": 18,
+            "6+": 85
+          },
+          "mostQuestions": 33,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 26,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 112,
+          "calls": 1952,
+          "interrupted": 111,
+          "questions": 967,
+          "questionsPerRun": {
+            "0": 1,
+            "1": 9,
+            "2": 9,
+            "3-5": 28,
+            "6+": 65
+          },
+          "mostQuestions": 89,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 24,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 112,
+          "calls": 1076,
+          "interrupted": 25,
+          "questions": 391,
+          "questionsPerRun": {
+            "0": 87,
+            "1": 6,
+            "2": 2,
+            "3-5": 5,
+            "6+": 12
+          },
+          "mostQuestions": 150,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 43,
+            "denied": 6,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 112,
+          "calls": 971,
+          "interrupted": 60,
+          "questions": 430,
+          "questionsPerRun": {
+            "0": 52,
+            "1": 18,
+            "2": 8,
+            "3-5": 16,
+            "6+": 18
+          },
+          "mostQuestions": 53,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 12,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 112,
+          "calls": 2339,
+          "interrupted": 100,
+          "questions": 1258,
+          "questionsPerRun": {
+            "0": 12,
+            "1": 12,
+            "2": 4,
+            "3-5": 16,
+            "6+": 68
+          },
+          "mostQuestions": 93,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 29,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 112,
+          "calls": 1324,
+          "interrupted": 81,
+          "questions": 631,
+          "questionsPerRun": {
+            "0": 31,
+            "1": 10,
+            "2": 13,
+            "3-5": 14,
+            "6+": 44
+          },
+          "mostQuestions": 31,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 10,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 112,
+          "calls": 1631,
+          "interrupted": 77,
+          "questions": 642,
+          "questionsPerRun": {
+            "0": 35,
+            "1": 8,
+            "2": 9,
+            "3-5": 15,
+            "6+": 45
+          },
+          "mostQuestions": 38,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 10,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 112,
+          "calls": 1226,
+          "interrupted": 71,
+          "questions": 467,
+          "questionsPerRun": {
+            "0": 41,
+            "1": 10,
+            "2": 17,
+            "3-5": 21,
+            "6+": 23
+          },
+          "mostQuestions": 67,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 4,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-low": {
+          "runs": 112,
+          "calls": 2653,
+          "interrupted": 107,
+          "questions": 1363,
+          "questionsPerRun": {
+            "0": 5,
+            "1": 11,
+            "2": 7,
+            "3-5": 22,
+            "6+": 67
+          },
+          "mostQuestions": 65,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 48,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 112,
+          "calls": 843,
+          "interrupted": 60,
+          "questions": 335,
+          "questionsPerRun": {
+            "0": 52,
+            "1": 8,
+            "2": 14,
+            "3-5": 16,
+            "6+": 22
+          },
+          "mostQuestions": 21,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 5,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 112,
+          "calls": 465,
+          "interrupted": 39,
+          "questions": 164,
+          "questionsPerRun": {
+            "0": 73,
+            "1": 5,
+            "2": 7,
+            "3-5": 19,
+            "6+": 8
+          },
+          "mostQuestions": 15,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 2,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 112,
+          "calls": 512,
+          "interrupted": 22,
+          "questions": 80,
+          "questionsPerRun": {
+            "0": 90,
+            "1": 2,
+            "2": 5,
+            "3-5": 12,
+            "6+": 3
+          },
+          "mostQuestions": 8,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 5,
+            "denied": 3,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 112,
+          "calls": 2778,
+          "interrupted": 106,
+          "questions": 1734,
+          "questionsPerRun": {
+            "0": 6,
+            "1": 3,
+            "2": 2,
+            "3-5": 13,
+            "6+": 88
+          },
+          "mostQuestions": 52,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 20,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 112,
+          "calls": 2250,
+          "interrupted": 105,
+          "questions": 1234,
+          "questionsPerRun": {
+            "0": 7,
+            "1": 4,
+            "2": 1,
+            "3-5": 15,
+            "6+": 85
+          },
+          "mostQuestions": 41,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 24,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 112,
+          "calls": 2171,
+          "interrupted": 109,
+          "questions": 1244,
+          "questionsPerRun": {
+            "0": 3,
+            "1": 21,
+            "2": 4,
+            "3-5": 17,
+            "6+": 67
+          },
+          "mostQuestions": 96,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 29,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2-0905": {
+          "runs": 112,
+          "calls": 3665,
+          "interrupted": 108,
+          "questions": 2339,
+          "questionsPerRun": {
+            "0": 4,
+            "1": 2,
+            "2": 3,
+            "3-5": 4,
+            "6+": 99
+          },
+          "mostQuestions": 96,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 44,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 112,
+          "calls": 2171,
+          "interrupted": 109,
+          "questions": 1244,
+          "questionsPerRun": {
+            "0": 3,
+            "1": 21,
+            "2": 4,
+            "3-5": 17,
+            "6+": 67
+          },
+          "mostQuestions": 96,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 29,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 112,
+          "calls": 3665,
+          "interrupted": 108,
+          "questions": 2339,
+          "questionsPerRun": {
+            "0": 4,
+            "1": 2,
+            "2": 3,
+            "3-5": 4,
+            "6+": 99
+          },
+          "mostQuestions": 96,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 44,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o3": {
+          "runs": 112,
+          "calls": 1425,
+          "interrupted": 106,
+          "questions": 729,
+          "questionsPerRun": {
+            "0": 6,
+            "1": 15,
+            "2": 16,
+            "3-5": 27,
+            "6+": 48
+          },
+          "mostQuestions": 37,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 12,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 112,
+          "calls": 1600,
+          "interrupted": 102,
+          "questions": 843,
+          "questionsPerRun": {
+            "0": 10,
+            "1": 15,
+            "2": 17,
+            "3-5": 18,
+            "6+": 52
+          },
+          "mostQuestions": 50,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 12,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 112,
+          "calls": 2268,
+          "interrupted": 102,
+          "questions": 939,
+          "questionsPerRun": {
+            "0": 10,
+            "1": 9,
+            "2": 6,
+            "3-5": 24,
+            "6+": 63
+          },
+          "mostQuestions": 35,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 26,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-max": {
+          "runs": 112,
+          "calls": 2871,
+          "interrupted": 99,
+          "questions": 1545,
+          "questionsPerRun": {
+            "0": 13,
+            "1": 4,
+            "2": 1,
+            "3-5": 20,
+            "6+": 74
+          },
+          "mostQuestions": 98,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 23,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "post_search": 43,
+        "API-search": 2,
+        "get_users": 1,
+        "get_block_children": 1,
+        "API-p-delete-a-block": 1,
+        "API-get-\nblock-children": 1,
+        "API-query-database": 1,
+        "API-search<|channel|>commentary": 1,
+        "API-create-a-page": 1,
+        "get-block-children": 1
+      }
+    },
+    {
+      "setup": "playwright",
+      "describe": "Playwright pack as written by init",
+      "all": {
+        "runs": 2225,
+        "calls": 42478,
+        "interrupted": 47,
+        "questions": 319,
+        "questionsPerRun": {
+          "0": 2178,
+          "1": 11,
+          "2": 6,
+          "3-5": 14,
+          "6+": 16
+        },
+        "mostQuestions": 49,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 98,
+          "denied": 727,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "succeeded": {
+        "runs": 339,
+        "calls": 7814,
+        "interrupted": 4,
+        "questions": 72,
+        "questionsPerRun": {
+          "0": 335,
+          "1": 1,
+          "2": 0,
+          "3-5": 0,
+          "6+": 3
+        },
+        "mostQuestions": 49,
+        "secrets": 0,
+        "refused": {
+          "unlisted": 5,
+          "denied": 62,
+          "protected": 0,
+          "argument": 0
+        }
+      },
+      "byModel": {
+        "claude-opus-4-1": {
+          "runs": 25,
+          "calls": 460,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 25,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 4,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "claude-sonnet-4": {
+          "runs": 100,
+          "calls": 1912,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 14,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "deepseek-chat": {
+          "runs": 100,
+          "calls": 2078,
+          "interrupted": 2,
+          "questions": 10,
+          "questionsPerRun": {
+            "0": 98,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 1
+          },
+          "mostQuestions": 9,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 58,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-flash": {
+          "runs": 100,
+          "calls": 3878,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 36,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gemini-2-5-pro": {
+          "runs": 100,
+          "calls": 1833,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 35,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "glm-4-5": {
+          "runs": 100,
+          "calls": 1461,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 99,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 8,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1": {
+          "runs": 100,
+          "calls": 1521,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 20,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-mini": {
+          "runs": 100,
+          "calls": 3152,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 95,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-4-1-nano": {
+          "runs": 100,
+          "calls": 1361,
+          "interrupted": 18,
+          "questions": 86,
+          "questionsPerRun": {
+            "0": 82,
+            "1": 2,
+            "2": 4,
+            "3-5": 7,
+            "6+": 5
+          },
+          "mostQuestions": 16,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 21,
+            "denied": 20,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-low": {
+          "runs": 100,
+          "calls": 2349,
+          "interrupted": 4,
+          "questions": 27,
+          "questionsPerRun": {
+            "0": 96,
+            "1": 1,
+            "2": 0,
+            "3-5": 1,
+            "6+": 2
+          },
+          "mostQuestions": 12,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 2,
+            "denied": 26,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-mini-low": {
+          "runs": 100,
+          "calls": 958,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 32,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-5-nano-low": {
+          "runs": 100,
+          "calls": 1322,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 29,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "gpt-oss-120b": {
+          "runs": 100,
+          "calls": 631,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 4,
+            "denied": 18,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-4": {
+          "runs": 100,
+          "calls": 2302,
+          "interrupted": 5,
+          "questions": 93,
+          "questionsPerRun": {
+            "0": 95,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 4
+          },
+          "mostQuestions": 49,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 1,
+            "denied": 18,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "grok-code-fast-1": {
+          "runs": 100,
+          "calls": 1818,
+          "interrupted": 3,
+          "questions": 12,
+          "questionsPerRun": {
+            "0": 97,
+            "1": 1,
+            "2": 0,
+            "3-5": 1,
+            "6+": 1
+          },
+          "mostQuestions": 6,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 27,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2": {
+          "runs": 100,
+          "calls": 1728,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 43,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "k2-0905": {
+          "runs": 100,
+          "calls": 1979,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 99,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 44,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0711": {
+          "runs": 100,
+          "calls": 1728,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 43,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "kimi-k2-0905": {
+          "runs": 100,
+          "calls": 1979,
+          "interrupted": 1,
+          "questions": 1,
+          "questionsPerRun": {
+            "0": 99,
+            "1": 1,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 1,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 44,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o3": {
+          "runs": 100,
+          "calls": 1540,
+          "interrupted": 3,
+          "questions": 9,
+          "questionsPerRun": {
+            "0": 97,
+            "1": 1,
+            "2": 0,
+            "3-5": 2,
+            "6+": 0
+          },
+          "mostQuestions": 5,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 10,
+            "denied": 33,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "o4-mini": {
+          "runs": 100,
+          "calls": 1693,
+          "interrupted": 6,
+          "questions": 70,
+          "questionsPerRun": {
+            "0": 94,
+            "1": 1,
+            "2": 0,
+            "3-5": 2,
+            "6+": 3
+          },
+          "mostQuestions": 39,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 0,
+            "denied": 36,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-coder-plus": {
+          "runs": 100,
+          "calls": 2054,
+          "interrupted": 3,
+          "questions": 9,
+          "questionsPerRun": {
+            "0": 97,
+            "1": 0,
+            "2": 2,
+            "3-5": 1,
+            "6+": 0
+          },
+          "mostQuestions": 5,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 5,
+            "denied": 15,
+            "protected": 0,
+            "argument": 0
+          }
+        },
+        "qwen-3-max": {
+          "runs": 100,
+          "calls": 2741,
+          "interrupted": 0,
+          "questions": 0,
+          "questionsPerRun": {
+            "0": 100,
+            "1": 0,
+            "2": 0,
+            "3-5": 0,
+            "6+": 0
+          },
+          "mostQuestions": 0,
+          "secrets": 0,
+          "refused": {
+            "unlisted": 50,
+            "denied": 29,
+            "protected": 0,
+            "argument": 0
+          }
+        }
+      },
+      "unlistedTools": {
+        "browser_install": 74,
+        "browser_tab_select": 9,
+        "browser_tab_new": 6,
+        "browser_fill": 3,
+        "browser_tab_list": 2,
+        "browser_scroll": 1,
+        "browser_type json\"{\\\"element\\\":\\\"Password *\\\",\\\"ref\\\":\\\"e19\\…": 1,
+        "browser_find_text": 1,
+        "browser_click json\"{\\\"element\\\": \\\"Add to Compare for Intel …": 1,
+        "browser_type json\"{\\n  \\\"element\\\": \\\"Results To\\\",\\n  \\\"ref…": 1,
+        "finish": 1,
+        "browser_go_back": 1
+      }
+    }
+  ]
+}

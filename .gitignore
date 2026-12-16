@@ -7,3 +7,4 @@ build/
 
 # The MCPMark export keeps its download cache here.
 bench/mcpmark/runs.cache.jsonl
+__pycache__/
