@@ -111,8 +111,11 @@ describe('path rules on the real path', () => {
 
 describe('a pattern at the root of a drive', () => {
   it('covers every path on it', () => {
+    // The drive the test folder is on: "C:/**" on Windows, where "/**" would mean the drive of
+    // the working directory, which may be another one; "/**" elsewhere.
+    const pattern = `${posix(path.parse(dir).root)}**`;
     const server = parseConfig(
-      `servers: { s: { tools: { write_file: { args: { path: "/**" } } } } }`,
+      `servers: { s: { tools: { write_file: { args: { path: "${pattern}" } } } } }`,
     ).servers.s;
     if (!server) throw new Error('no server');
     const rootPolicy = compilePolicy(server);
