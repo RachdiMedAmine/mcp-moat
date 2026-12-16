@@ -129,7 +129,7 @@ start if it would lose them.
 To use another server, build an image from this one:
 
 ```dockerfile
-FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.2
+FROM ghcr.io/rachdimedamine/mcp-moat:0.4.0-beta.1
 USER root
 RUN npm install -g some-mcp-server@1.2.3
 USER node

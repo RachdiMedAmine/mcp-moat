@@ -4,7 +4,15 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.0-beta.1 - 2026-12-16
+
+### Upgrading
+
+- A write tool whose path rule covers `.git`, `.vscode`, `.claude`, `CLAUDE.md` or another
+  protected place through a wildcard is now refused there. Name the place in the pattern to
+  keep allowing it.
+- A path that reaches outside its rule through a link is now refused.
+- The first run creates `moat.key` beside the config. Keep it out of Git.
 
 ### Added
 
