@@ -109,6 +109,24 @@ describe('path rules on the real path', () => {
   });
 });
 
+describe('a pattern at the root of a drive', () => {
+  it('covers every path on it', () => {
+    const server = parseConfig(
+      `servers: { s: { tools: { write_file: { args: { path: "/**" } } } } }`,
+    ).servers.s;
+    if (!server) throw new Error('no server');
+    const rootPolicy = compilePolicy(server);
+    expect(rootPolicy.checkCall('write_file', { path: p('project', 'src', 'x.ts') })).toEqual({
+      allowed: true,
+    });
+    expect(
+      rootPolicy.checkCall('write_file', { path: path.join(path.parse(dir).root, 'a.txt') }),
+    ).toEqual({
+      allowed: true,
+    });
+  });
+});
+
 describe('realPath', () => {
   it('reports links that loop', (context) => {
     try {
