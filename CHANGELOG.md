@@ -15,6 +15,9 @@ All notable changes are listed here. The format follows
 - Audit log entries are signed with an Ed25519 key created beside the config on first use.
   `mcp-moat audit` shows the key's fingerprint, and `--key <fingerprint>` requires every log to
   be signed by it, so a log rewritten with recomputed hashes is caught (ADR 0028).
+- Secret redaction knows 50 formats instead of 12: package registries, secret stores, more
+  GitLab tokens, Slack and Discord webhooks, work tools, payments and mail, monitoring, more
+  cloud keys, more AI providers, PGP private keys and age keys (ADR 0029).
 
 ### Fixed
 

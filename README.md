@@ -156,10 +156,12 @@ Commit the pin file with the config, and a changed tool shows up as a diff.
 
 Secrets in what servers send back (tool results, resources, prompts, errors, log messages)
 are replaced with `[redacted:<kind>]` before the client sees them, and an `egress` call whose
-arguments carry a secret is refused. Built-in kinds: AWS, GitHub, GitLab, Slack, Stripe,
-Google, OpenAI and Anthropic keys, JWTs, private keys and passwords in URLs. Only known
+arguments carry a secret is refused. There are 50 built-in kinds: cloud keys (AWS, Azure
+storage, Google, DigitalOcean), code hosts and registries (GitHub, GitLab, npm, PyPI, Docker
+Hub), secret stores, work tools and webhooks (Slack, Discord, Atlassian, Linear, Notion),
+payments, monitoring, AI providers, JWTs, private keys and passwords in URLs. Only known
 formats are detected, so a plain password or an unknown token still gets through; add your
-own formats as patterns. ADR 0014 explains the choices and limits.
+own formats as patterns. ADRs 0014 and 0029 explain the choices and limits.
 
 ```yaml
 redaction:
@@ -347,7 +349,7 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats.
 
 ## Roadmap
 
