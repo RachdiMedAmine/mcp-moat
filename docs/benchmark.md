@@ -177,8 +177,8 @@ Only 15% of the runs solved their task; MCPMark's tasks are hard. The runs that 
 
 - **GitHub.** Nearly every task reads the repository and then writes to it: a file, a branch, an
   issue, a pull request. Reading counts as untrusted and private, so the write is asked about.
-  Trusting the repository the run works in, as the pack suggests for a private repository of your
-  own, removes almost every question. Of the 90 runs still asked, 64 sent a write whose arguments
+  Trusting the repository the run works in, as `mcp-moat init --trust` does for a private
+  repository of your own, removes almost every question. Of the 90 runs still asked, 64 sent a write whose arguments
   were not valid JSON, so its destination could not be read; 16 left out the repository; 9 wrote to
   another one, mostly a name the model got wrong (`mcpmark/EasyR` for `mcpmark-eval/EasyR1`); 4
   created a new repository, which the pack always asks about.
@@ -207,8 +207,7 @@ Only 15% of the runs solved their task; MCPMark's tasks are hard. The runs that 
   renamed since are judged as the tools that replaced them (`bench/mcpmark/renames.ts`).
 - Tool results are not kept, so redaction of results is not measured.
 - The calls are judged in the process, with the code the gateway uses. Six runs of each
-  configuration that is the same for every run (all but the trusted repository) are also played
-  through the real gateway, and the replay fails if they differ.
+  configuration are also played through the real gateway, and the replay fails if they differ.
 - The results for every model are in `bench/mcpmark/results.json`.
 
 ## Other gateways

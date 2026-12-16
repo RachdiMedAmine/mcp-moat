@@ -29,6 +29,10 @@ mcp-moat init --folder ~/projects/site filesystem github
 Each pack says what every tool of one server version may do, gives the reasons, and denies the
 rest. It is an ordinary file: read it, then change what does not fit. mcp-moat never rewrites it.
 
+If the agent works in a private repository of yours, add `--trust` with its name, such as
+`--trust sam/photo-app`. Writes to it then go through without a question. `init` refuses a public
+repository.
+
 </Step>
 <Step>
 

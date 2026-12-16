@@ -2,8 +2,8 @@
   "source": "https://huggingface.co/datasets/Jakumetsu/mcpmark-trajectory-log",
   "revision": "e50578f0ab904d8e6a7c576c387c1e76ae482c89",
   "date": "2026-12-16",
-  "commit": "2382b50-dirty",
-  "checkedAgainstGateway": 30,
+  "commit": "698bfaa-dirty",
+  "checkedAgainstGateway": 36,
   "results": [
     {
       "setup": "github",
@@ -583,7 +583,7 @@
     },
     {
       "setup": "github-own-repository",
-      "describe": "GitHub pack with the run's repository trusted",
+      "describe": "GitHub pack as init --trust writes it for the run's repository",
       "all": {
         "runs": 2058,
         "calls": 27005,

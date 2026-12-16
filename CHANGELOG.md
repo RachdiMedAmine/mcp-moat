@@ -6,6 +6,15 @@ All notable changes are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `mcp-moat init --trust owner/repo github` trusts writes to a private repository of yours, on
+  every GitHub tool whose destination is a repository. `init` asks GitHub, without a token,
+  whether the repository is public, and refuses one that is, a pattern such as `me/*`, or a
+  repository it cannot check. When the current folder's `origin` is on GitHub, `init` without
+  `--trust` suggests the command. On MCPMark's 2,058 GitHub runs, this takes the share of runs
+  with a question from 54% to 4% (ADR 0031).
+
 ### Benchmark
 
 - `npm run replay:mcpmark` replays 9,445 agent runs that MCPMark recorded on GitHub, file system,

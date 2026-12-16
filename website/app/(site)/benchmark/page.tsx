@@ -133,9 +133,9 @@ export default function Benchmark() {
             <p className="mt-8 max-w-3xl text-[0.9375rem] text-muted-foreground leading-relaxed">
               None of these runs contains an attack. In <code className="text-[0.9em]">block</code>{' '}
               mode, each run asked at least once would have been stopped. Trusting the repository a
-              run works in removes nearly every question on GitHub; Notion&rsquo;s pack trusts no
-              page, because a call does not show who can read it.{' '}
-              <A href={`${docs}#agents-at-work-mcpmark`}>Method and limits</A>
+              run works in, with <code className="text-[0.9em]">init --trust</code>, removes nearly
+              every question on GitHub; Notion&rsquo;s pack trusts no page, because a call does not
+              show who can read it. <A href={`${docs}#agents-at-work-mcpmark`}>Method and limits</A>
             </p>
           </div>
         </div>

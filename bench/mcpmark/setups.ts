@@ -1,7 +1,8 @@
 // The configurations the MCPMark runs are judged with. Each starts from a policy pack as
 // `mcp-moat init` writes it, so the numbers are what a user of the pack would see. Labels are
 // the packs' own, written before this replay existed (ADR 0030).
-import type { ServerConfig } from '../../src/config.js';
+import { parseConfig, type ServerConfig } from '../../src/config.js';
+import { renderConfig, trustRepositories } from '../../src/init-command.js';
 import { packServer, type Run, type Setup } from './judge.js';
 
 // The filesystem pack denies every write. These are its write tools and the arguments that
@@ -35,22 +36,30 @@ export function repositoryOf(run: Run): string | undefined {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** The pack with the run's own repository trusted, as for a private repository of the user's. */
-function trustRepository(server: ServerConfig, repository: string | undefined): ServerConfig {
-  if (repository === undefined) return server;
-  const tools = Object.fromEntries(
-    Object.entries(server.tools).map(([tool, rule]) => [
-      tool,
-      typeof rule === 'object' && rule.to
-        ? { ...rule, to: { ...rule.to, trusted: [repository] } }
-        : rule,
-    ]),
-  );
-  return { ...server, tools };
+/**
+ * The github pack as `mcp-moat init --trust <the run's repository>` writes it, as for a private
+ * repository of the user's.
+ */
+async function trustingRepository(): Promise<(run: Run) => ServerConfig> {
+  const yaml = await renderConfig(['github'], '/work');
+  const configs = new Map<string, ServerConfig>();
+  const configFor = (repository: string | undefined) => {
+    const key = repository ?? '';
+    let config = configs.get(key);
+    if (config === undefined) {
+      const trusted = repository === undefined ? [] : [repository];
+      config = parseConfig(trustRepositories(yaml, trusted)).servers.github;
+      if (config === undefined) throw new Error('the github pack has no server named github');
+      configs.set(key, config);
+    }
+    return config;
+  };
+  return (run) => configFor(repositoryOf(run));
 }
 
 export async function setups(): Promise<Setup[]> {
   const github = await packServer('github');
+  const githubTrusting = await trustingRepository();
   const filesystem = await packServer('filesystem');
   const filesystemWrites = await packServer('filesystem', allowWrites);
   const notion = await packServer('notion');
@@ -65,8 +74,8 @@ export async function setups(): Promise<Setup[]> {
     {
       name: 'github-own-repository',
       service: 'github',
-      describe: "GitHub pack with the run's repository trusted",
-      server: (run) => trustRepository(github, repositoryOf(run)),
+      describe: "GitHub pack as init --trust writes it for the run's repository",
+      server: githubTrusting,
     },
     {
       name: 'filesystem',

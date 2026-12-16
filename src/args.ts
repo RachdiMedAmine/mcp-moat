@@ -30,7 +30,7 @@ export class UsageError extends Error {}
 export const USAGE = `Usage: mcp-moat --config <file> [--listen <host:port>]
        mcp-moat --config <file> --server <name> [--listen <host:port>] [-- <command> [args...]]
        mcp-moat [--listen <host:port>] -- <server command> [args...]
-       mcp-moat init [--config <file>] [--folder <path>] <pack>...
+       mcp-moat init [--config <file>] [--folder <path>] [--trust <owner/repo>]... <pack>...
        mcp-moat pin --config <file> [--server <name>] [--check]
        mcp-moat audit [--key <fingerprint>] <log file or folder>...
        mcp-moat logs (--config <file> | <log file or folder>...) [filters] [--json]
@@ -55,7 +55,9 @@ clients must send the token in MCP_MOAT_TOKEN as "Authorization: Bearer".
 init writes a policy file (moat.yaml by default) from reviewed packs: filesystem,
 github, notion and playwright. Each pack says what every tool of one version of a
 server may do, and denies the rest. filesystem needs --folder, the folder the
-agent may read. An existing file is never overwritten.
+agent may read. With github, --trust names a repository of yours that no
+stranger can read: writes to it then need no question. init asks GitHub, and
+refuses a public one. An existing file is never overwritten.
 
 pin starts the servers in the policy file, shows how their tools differ from
 the pinned definitions, and pins them as they are now. With --check it only
@@ -86,6 +88,7 @@ Options:
   -s, --server <name>  Proxy only this server from the policy file
   -l, --listen <addr>  Serve clients over HTTP on host:port, e.g. 127.0.0.1:8931
       --folder <path>  With init: the folder the filesystem pack may read
+      --trust <repo>   With init: a private GitHub repository to trust, as owner/name
       --check          With pin: show differences without pinning
       --json           With bench or logs: print JSON
   -h, --help           Show this help
@@ -180,6 +183,7 @@ function parseInitArgs(argv: string[]): CliCommand {
       options: {
         config: { type: 'string', short: 'c' },
         folder: { type: 'string' },
+        trust: { type: 'string', multiple: true },
         help: { type: 'boolean', short: 'h' },
       },
       strict: true,
@@ -194,6 +198,7 @@ function parseInitArgs(argv: string[]): CliCommand {
     kind: 'init',
     configPath: values.config ?? 'moat.yaml',
     folder: values.folder,
+    trust: values.trust ?? [],
     packs: positionals,
   };
 }

@@ -81,7 +81,8 @@ github:
     list_global_security_advisories: { labels: [untrusted] }
 
     # Writes to a repository. To stop the question for a repository that no outsider can read,
-    # add it to the tool:  to: { args: [owner/repo], trusted: [me/private-notes] }
+    # run `mcp-moat init --trust me/private-notes github`, which adds it to every tool below:
+    #   to: { args: [owner/repo], trusted: [me/private-notes] }
     # Do not trust `me/*`: your public repositories are in it, and that is how the published
     # GitHub attack got data out.
     issue_write: { labels: [egress], to: { args: [owner/repo, parent_owner/parent_repo] } }

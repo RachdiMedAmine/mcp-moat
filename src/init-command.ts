@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,36 @@ export interface InitOptions {
   packs: string[];
   /** The folder the filesystem pack may read. */
   folder: string | undefined;
+  /** GitHub repositories whose writes need no question (github pack). */
+  trust: string[];
 }
+
+/**
+ * Whether anyone can read a repository on github.com. Throws when it cannot tell.
+ */
+export type VisibilityCheck = (repository: string) => Promise<'public' | 'not public'>;
+
+/**
+ * Asks GitHub without a token, so the answer is what a stranger sees: 200 for a public
+ * repository, 404 for one that is private, internal or not there.
+ */
+export const githubVisibility: VisibilityCheck = async (repository) => {
+  const response = await fetch(`https://api.github.com/repos/${repository}`, {
+    headers: { accept: 'application/vnd.github+json', 'user-agent': 'mcp-moat' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 200) return 'public';
+  if (response.status === 404) return 'not public';
+  if (response.status === 301) throw new Error('it was renamed; give its current name');
+  throw new Error(`GitHub answered ${String(response.status)}`);
+};
+
+// One repository by its full name. No pattern: "me/*" covers public repositories too.
+const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/(?!\.\.?$)[A-Za-z0-9._-]+$/;
+// A rule of the github pack whose destination is a repository.
+const REPOSITORY_RULE = /to: \{ args: \[owner\/repo([^\]]*)\] \}/g;
+const WRITES_COMMENT = '# Writes to a repository.';
 
 /** How a pack's server starts in the Docker image, which has it installed. */
 const IMAGE_COMMANDS: Record<string, string> = {
@@ -50,10 +80,12 @@ export async function renderConfig(
   packs: string[],
   folder: string | undefined,
   inImage = false,
+  trusted: string[] = [],
 ): Promise<string> {
   const sections = await Promise.all(
     packs.map(async (name) => {
-      const source = await readFile(path.join(PACKS, `${name}.yaml`), 'utf8');
+      const pack = await readFile(path.join(PACKS, `${name}.yaml`), 'utf8');
+      const source = name === 'github' ? trustRepositories(pack, trusted) : pack;
       const command = inImage ? IMAGE_COMMANDS[name] : undefined;
       return (
         (command === undefined ? source : source.replace(COMMAND, `  command: ${command}\n`))
@@ -70,10 +102,34 @@ export async function renderConfig(
   return `${HEADER}${sections.join('\n\n')}\n`;
 }
 
+/**
+ * The github pack with writes to the given repositories trusted, on every tool whose
+ * destination is a repository.
+ */
+export function trustRepositories(pack: string, repositories: string[]): string {
+  if (repositories.length === 0) return pack;
+  const list = JSON.stringify(repositories);
+  let rules = 0;
+  const trusted = pack.replace(REPOSITORY_RULE, (_, rest: string) => {
+    rules += 1;
+    return `to: { args: [owner/repo${rest}], trusted: ${list} }`;
+  });
+  const at = trusted.indexOf(WRITES_COMMENT);
+  if (rules === 0 || at === -1) throw new Error('the github pack no longer has repository rules');
+  const indent = trusted.slice(trusted.lastIndexOf('\n', at) + 1, at);
+  const one = repositories.length === 1;
+  const note = [
+    `Trusted by init: ${repositories.join(', ')}. GitHub did not show ${one ? 'it' : 'them'} to the public`,
+    `when this file was written. If ${one ? 'it' : 'one'} becomes public, remove it from the lists below.`,
+  ];
+  return `${trusted.slice(0, at)}${note.map((line) => `# ${line}\n${indent}`).join('')}${trusted.slice(at)}`;
+}
+
 /** `mcp-moat init`: writes a config from policy packs. Returns the exit code. */
 export async function runInitCommand(
   options: InitOptions,
   image = process.env.MCP_MOAT_IMAGE,
+  visibilityOf: VisibilityCheck = githubVisibility,
 ): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(`mcp-moat: ${message}\n`);
@@ -100,7 +156,34 @@ export async function runInitCommand(
   const folder = options.folder === undefined ? undefined : path.resolve(options.folder);
   if (folder !== undefined && !(await isFolder(folder))) return fail(`${folder} is not a folder`);
 
-  const source = await renderConfig(packs, folder, image !== undefined);
+  const trust = [...new Set(options.trust)];
+  if (trust.length > 0 && !packs.includes('github')) return fail('--trust is for the github pack');
+  const malformed = trust.find((repository) => !REPOSITORY.test(repository));
+  if (malformed !== undefined) {
+    return fail(
+      `--trust takes one repository by its full name, such as me/notes, not ${JSON.stringify(malformed)}; ` +
+        'a pattern would also cover your public repositories',
+    );
+  }
+  for (const repository of trust) {
+    let visibility;
+    try {
+      visibility = await visibilityOf(repository);
+    } catch (error) {
+      return fail(`cannot tell whether ${repository} is public: ${(error as Error).message}`);
+    }
+    if (visibility === 'public') {
+      return fail(
+        `${repository} is public, so anyone can read what is written to it. Trusting it would let ` +
+          'an agent publish private data there, as in the published GitHub attack',
+      );
+    }
+  }
+  // Only a suggestion, so it needs no network: whether it is private is for the user to say.
+  const suggested =
+    packs.includes('github') && trust.length === 0 ? await originRepository() : undefined;
+
+  const source = await renderConfig(packs, folder, image !== undefined, trust);
   const configPath = path.resolve(options.configPath);
   try {
     // wx: a config holds decisions someone made, so an existing one is never overwritten.
@@ -111,7 +194,60 @@ export async function runInitCommand(
       : fail(`cannot write ${configPath}: ${(error as Error).message}`);
   }
   process.stdout.write(nextSteps(source, configPath, folder, image));
+  process.stdout.write(
+    trustNote(
+      trust,
+      suggested,
+      configPath,
+      options.folder === undefined ? packs : ['--folder', quoted(folder ?? ''), ...packs],
+    ),
+  );
   return 0;
+}
+
+function trustNote(
+  trust: string[],
+  suggested: string | undefined,
+  configPath: string,
+  packs: string[],
+): string {
+  if (trust.length > 0) {
+    const one = trust.length === 1;
+    return [
+      `Writes to ${trust.join(' and ')} go through without a question once the agent has read`,
+      `private data. GitHub shows no public repository by ${one ? 'that name' : 'those names'};`,
+      `check that ${one ? 'it is' : 'they are'} yours and spelled right. If you make ${one ? 'it' : 'one'} public,`,
+      `remove it from ${configPath}.`,
+      '',
+    ].join('\n');
+  }
+  if (suggested === undefined) return '';
+  const config = path.resolve('moat.yaml') === configPath ? [] : ['--config', quoted(configPath)];
+  const command = ['mcp-moat', 'init', ...config, '--trust', suggested, ...packs].join(' ');
+  return [
+    'Writes to GitHub wait for your answer once the agent has read private data. If',
+    `${suggested} is private, trust it instead: remove ${path.basename(configPath)} and run`,
+    '',
+    `  ${command}`,
+    '',
+    '',
+  ].join('\n');
+}
+
+/** A path as a shell reads it, quoted only when it needs to be. */
+const quoted = (value: string) => (/^[\w./:\\-]+$/.test(value) ? value : JSON.stringify(value));
+
+/** The GitHub repository of the current folder's `origin` remote, if it has one. */
+function originRepository(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile('git', ['remote', 'get-url', 'origin'], { timeout: 5000 }, (error, stdout) => {
+      const found = /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(stdout.trim());
+      const repository = found?.[1];
+      resolve(
+        !error && repository !== undefined && REPOSITORY.test(repository) ? repository : undefined,
+      );
+    });
+  });
 }
 
 async function isFolder(folder: string): Promise<boolean> {
