@@ -10,6 +10,7 @@ import {
   type Audit,
   type AuditEvent,
 } from '../src/audit.js';
+import { loadOrCreateKey, verifySignature } from '../src/audit-key.js';
 import { Guard } from '../src/session.js';
 
 let dir: string;
@@ -196,5 +197,84 @@ describe('Guard and the audit log', () => {
     });
     // Nothing was forwarded, so nothing counts towards the session.
     expect(guard.session.check(op('post', ['egress']))).toEqual({ trifecta: false });
+  });
+});
+
+describe('signed logs', () => {
+  async function signedSession(): Promise<{ lines: string[]; fingerprint: string }> {
+    const { key } = loadOrCreateKey(path.join(dir, 'keys', 'moat.key'));
+    const log = AuditLog.open(path.join(dir, 'logs'), {
+      fullArguments: false,
+      log: () => undefined,
+      key,
+    });
+    log.record({
+      event: 'start',
+      mode: 'gateway',
+      servers: ['s'],
+      version: '0',
+      trifecta: 'block',
+    });
+    log.record(call('read_issue', { number: 7 }));
+    log.close();
+    const [file] = await readdir(path.join(dir, 'logs'));
+    const text = await readFile(path.join(dir, 'logs', file ?? ''), 'utf8');
+    return { lines: text.trimEnd().split('\n'), fingerprint: key.fingerprint };
+  }
+
+  it('names the key in the first entry and signs every entry', async () => {
+    const { lines, fingerprint } = await signedSession();
+    expect(typeof parse(lines[0]).key).toBe('string');
+    expect(parse(lines[1]).key).toBeUndefined();
+    expect(lines.every((line) => typeof parse(line).sig === 'string')).toBe(true);
+    expect(verifyAuditLog(join(lines))).toEqual({
+      intact: true,
+      entries: 3,
+      closed: true,
+      signer: fingerprint,
+    });
+  });
+
+  it('finds a signature that does not match', async () => {
+    const { lines } = await signedSession();
+    const other = parse(lines[0]).sig;
+    const swapped = lines.map((line, index) =>
+      index === 1 ? JSON.stringify({ ...parse(line), sig: other }) : line,
+    );
+    expect(verifyAuditLog(join(swapped))).toMatchObject({
+      intact: false,
+      line: 2,
+      problem: 'its signature does not match',
+    });
+  });
+
+  it('refuses a signature in a log that names no key', async () => {
+    const lines = await session();
+    const signed = lines.map((line, index) =>
+      index === 1 ? JSON.stringify({ ...parse(line), sig: 'AAAA' }) : line,
+    );
+    expect(verifyAuditLog(join(signed))).toMatchObject({
+      intact: false,
+      problem: 'signed, but the log names no key',
+    });
+  });
+
+  it('keeps the key it created', () => {
+    const file = path.join(dir, 'k', 'moat.key');
+    const first = loadOrCreateKey(file);
+    const again = loadOrCreateKey(file);
+    expect(first.created).toBe(true);
+    expect(again.created).toBe(false);
+    expect(again.key.fingerprint).toBe(first.key.fingerprint);
+    expect(first.key.fingerprint).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('rejects malformed signatures and keys without throwing', () => {
+    const { key } = loadOrCreateKey(path.join(dir, 'k2', 'moat.key'));
+    const signature = key.sign('data');
+    expect(verifySignature(key.publicKey, 'data', signature)).toBe(true);
+    expect(verifySignature(key.publicKey, 'other', signature)).toBe(false);
+    expect(verifySignature('not a key', 'data', signature)).toBe(false);
+    expect(verifySignature(key.publicKey, 'data', '%%%')).toBe(false);
   });
 });

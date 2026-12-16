@@ -22,7 +22,7 @@ export type CliCommand =
   | ({ kind: 'init' } & InitOptions)
   | { kind: 'bench'; json: boolean }
   | { kind: 'pin'; configPath: string; serverName: string | undefined; check: boolean }
-  | { kind: 'audit'; paths: string[] }
+  | { kind: 'audit'; paths: string[]; key: string | undefined }
   | ({ kind: 'logs' } & LogsOptions);
 
 export class UsageError extends Error {}
@@ -32,7 +32,7 @@ export const USAGE = `Usage: mcp-moat --config <file> [--listen <host:port>]
        mcp-moat [--listen <host:port>] -- <server command> [args...]
        mcp-moat init [--config <file>] [--folder <path>] <pack>...
        mcp-moat pin --config <file> [--server <name>] [--check]
-       mcp-moat audit <log file or folder>...
+       mcp-moat audit [--key <fingerprint>] <log file or folder>...
        mcp-moat logs (--config <file> | <log file or folder>...) [filters] [--json]
        mcp-moat bench [--json]
 
@@ -63,8 +63,10 @@ shows the differences, and exits with 1 if there are any. Until a changed or
 new tool is pinned, mcp-moat withholds it from the client.
 
 audit checks the hash chain of audit logs (by default in <config name>.audit
-beside the config) and exits with 1 if any entry was edited, removed or
-reordered.
+beside the config) and the signature of each entry, and exits with 1 if any
+entry was edited, removed or reordered. It shows the fingerprint of the key
+that signed each log. With --key, every log must be signed by the key with
+that fingerprint.
 
 logs shows the entries of audit logs, oldest first across sessions, verifying
 each log as it reads it. Filters: --session <id or start of one>, --server
@@ -228,7 +230,7 @@ function parseAuditArgs(argv: string[]): CliCommand {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { help: { type: 'boolean', short: 'h' } },
+      options: { help: { type: 'boolean', short: 'h' }, key: { type: 'string' } },
       strict: true,
       allowPositionals: true,
     });
@@ -237,7 +239,11 @@ function parseAuditArgs(argv: string[]): CliCommand {
   }
   if (parsed.values.help) return { kind: 'help' };
   if (parsed.positionals.length === 0) throw new UsageError('audit needs a log file or folder');
-  return { kind: 'audit', paths: parsed.positionals };
+  const key = parsed.values.key?.toLowerCase();
+  if (key !== undefined && !/^[0-9a-f]{32}$/.test(key)) {
+    throw new UsageError('--key takes the 32-character fingerprint that mcp-moat audit shows');
+  }
+  return { kind: 'audit', paths: parsed.positionals, key };
 }
 
 function parseLogsArgs(argv: string[]): CliCommand {

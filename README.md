@@ -175,11 +175,16 @@ A server that is meant to hand out secrets can be exempted with `redaction: off`
 
 Each session writes a JSON Lines log beside the config (`moat.yaml` gets `moat.audit/`): every
 call forwarded, refused or asked about, with the rule and the reason, and pin events. Each
-entry carries the hash of the one before it, so editing or removing an entry is detected:
+entry carries the hash of the one before it, so editing or removing an entry is detected, and is
+signed with a key created beside the config on first use (`moat.key`; keep it out of Git):
 
 ```sh
-mcp-moat audit moat.audit/
+mcp-moat audit moat.audit/                    # shows the fingerprint of the signing key
+mcp-moat audit --key <fingerprint> moat.audit/   # every log must be signed by that key
 ```
+
+Keep the fingerprint somewhere the logs are not. A rewritten log with every hash recomputed
+then fails `--key` (ADR 0028).
 
 To read them, oldest first across every session:
 
@@ -328,7 +333,8 @@ Session rules:
 - `sampling` is `deny` by default: a server cannot have the client's model write text for it
   unless the server is given `sampling: allow`.
 - `audit` writes the log described above. `audit: { dir: logs, arguments: full }` changes
-  the folder and logs arguments in full; `audit: off` turns it off.
+  the folder and logs arguments in full; `audit: { key: <file> }` moves the signing key and
+  `key: off` stops signing; `audit: off` turns the log off.
 - `redaction: off` on a server exempts it from secret checks; the top-level `redaction` key is
   described under "Secret redaction" above.
 - `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
@@ -341,7 +347,7 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs.
 
 ## Roadmap
 

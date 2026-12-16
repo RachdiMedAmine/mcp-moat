@@ -109,10 +109,11 @@ so the table can be checked rather than believed.
   malice: a server is pinned as it is the first time mcp-moat sees it (ADR 0009). A server marked `descriptions: untrusted` has its text counted towards the session
   (ADR 0008); one marked `trusted`, the default, does not, so a description that is hostile
   from the start is only caught if a rule or a human reviewing it catches it.
-- **A truncated or replaced audit log.** The hash chain detects entries edited or removed
-  inside a log. It cannot show that a log was cut short, that a whole file was deleted, or
-  that someone rewrote a log and recomputed every hash. That needs the chain head stored
-  where the attacker cannot write (ADR 0010).
+- **A truncated or deleted audit log, or one rewritten by someone who can read the key.** The
+  hash chain detects entries edited or removed inside a log, and the signature a log rewritten
+  by someone without the key, when checked with `--key` (ADR 0028). It cannot show that a log
+  was cut short or a whole file deleted. That needs the chain head stored where the attacker
+  cannot write (ADR 0010).
 - **Covert channels.** Data encoded in the choice, order or timing of otherwise allowed calls.
 - **Wrong labels.** The session rules are exactly as good as the labels in the config. The policy
   packs (ADR 0020) reduce the chance of a mistake for four servers, at the version they name.

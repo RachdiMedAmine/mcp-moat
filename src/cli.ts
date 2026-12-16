@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { parseCliArgs, USAGE, UsageError, type CliCommand, type ListenAddress } from './args.js';
 import { runAuditCommand } from './audit-command.js';
+import { keyFileFor, loadOrCreateKey, type SigningKey } from './audit-key.js';
 import { auditDirFor, AuditLog, noAudit, type Audit } from './audit.js';
 import { runBench } from './bench/index.js';
 import {
@@ -62,7 +63,7 @@ async function main(argv: string[]): Promise<number> {
     case 'pin':
       return runPinCommand({ ...cli, log, version: version() });
     case 'audit':
-      return runAuditCommand(cli.paths);
+      return runAuditCommand(cli.paths, cli.key);
     case 'logs':
       return runLogsCommand(cli);
   }
@@ -80,11 +81,13 @@ function openAudit(
   servers: string[],
 ): Audit {
   if (config.audit === 'off') return noAudit;
+  const key = signingKeyFor(configPath, config.audit.key);
   let audit;
   try {
     audit = AuditLog.open(auditDirFor(configPath, config.audit.dir), {
       fullArguments: config.audit.arguments === 'full',
       log,
+      ...(key ? { key } : {}),
     });
   } catch (error) {
     throw new ConfigError(`cannot create the audit log: ${(error as Error).message}`);
@@ -97,6 +100,25 @@ function openAudit(
     trifecta: config.session.trifecta,
   });
   return audit;
+}
+
+/** The key that signs the audit logs, created beside the config the first time. */
+function signingKeyFor(configPath: string, configured: string | undefined): SigningKey | undefined {
+  if (configured === 'off') return undefined;
+  const file = keyFileFor(configPath, configured);
+  let loaded;
+  try {
+    loaded = loadOrCreateKey(file);
+  } catch (error) {
+    throw new ConfigError(`cannot use the audit signing key ${file}: ${(error as Error).message}`);
+  }
+  if (loaded.created) {
+    log(
+      `created the audit signing key ${file}. Its fingerprint is ${loaded.key.fingerprint}; ` +
+        'keep it somewhere the logs are not, and check them with mcp-moat audit --key',
+    );
+  }
+  return loaded.key;
 }
 
 /**

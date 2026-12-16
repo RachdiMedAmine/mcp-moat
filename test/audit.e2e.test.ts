@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
+import { canonical } from '../src/canonical.js';
 import { fixtureServer, gatewayTransport } from './helpers.js';
 
 let dir: string;
@@ -87,7 +89,14 @@ describe('audit log', () => {
       result = await moat('audit', auditDir());
     }
     expect(result.code).toBe(0);
-    expect(result.stdout).toMatch(/intact, \d+ entries, closed\n1 of 1 log\(s\) intact\./);
+    expect(result.stdout).toMatch(
+      /intact, \d+ entries, closed, signed by [0-9a-f]{32}\n1 of 1 log\(s\) intact\./,
+    );
+    const fingerprint = /signed by ([0-9a-f]{32})/.exec(result.stdout)?.[1] ?? '';
+    expect((await moat('audit', '--key', fingerprint, auditDir())).code).toBe(0);
+    const other = await moat('audit', '--key', '0'.repeat(32), auditDir());
+    expect(other.code).toBe(1);
+    expect(other.stdout).toContain(`NOT SIGNED by ${'0'.repeat(32)}: signed by ${fingerprint}`);
 
     const [file = ''] = await readdir(auditDir());
     const logFile = path.join(auditDir(), file);
@@ -96,5 +105,33 @@ describe('audit log', () => {
     const tampered = await moat('audit', logFile);
     expect(tampered.code).toBe(1);
     expect(tampered.stdout).toMatch(/BROKEN at line \d+: its hash does not match its content/);
+
+    // Rewritten with every hash recomputed and the signatures left out, the log is intact but
+    // unsigned, which --key catches.
+    let prev = '0'.repeat(64);
+    const forged = source
+      .trimEnd()
+      .split('\n')
+      .map((line) => {
+        const entry = JSON.parse(line) as Record<string, unknown>;
+        for (const field of ['hash', 'sig', 'key']) Reflect.deleteProperty(entry, field);
+        const rewritten = {
+          ...entry,
+          decision: entry.decision === 'refused' ? 'forwarded' : entry.decision,
+          prev,
+        };
+        prev = createHash('sha256').update(canonical(rewritten)).digest('hex');
+        return JSON.stringify({ ...rewritten, hash: prev });
+      });
+    await writeFile(logFile, `${forged.join('\n')}\n`);
+    expect((await moat('audit', logFile)).stdout).toMatch(/intact, \d+ entries, closed, unsigned/);
+    expect((await moat('audit', '--key', '0'.repeat(32), logFile)).code).toBe(1);
+  });
+
+  it('created the signing key beside the config, readable by its owner only', async () => {
+    const file = path.join(dir, 'moat.key');
+    expect(await readFile(file, 'utf8')).toContain('BEGIN PRIVATE KEY');
+    // Windows has no such mode bits; the file inherits the folder's access list there.
+    if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 });
