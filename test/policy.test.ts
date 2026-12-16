@@ -110,6 +110,84 @@ servers:
   });
 });
 
+describe('protected places', () => {
+  const policy = policyFor(`
+servers:
+  s:
+    tools:
+      write_file: { args: { path: "${root}/project/**" } }
+      editFile: { args: { path: ["${root}/project/**", "${root}/project/.vscode/**"] } }
+      read_file: { args: { path: "${root}/project/**" } }
+      save_note: { writes: false, args: { path: "${root}/project/**" } }
+      sync: { writes: true, args: { path: "${root}/project/**" } }
+      write_home: { args: { path: "~/**" } }
+`);
+  const inProject = (rest: string) => `${root}/project/${rest}`;
+
+  it.each([
+    ['.git/hooks/pre-commit', '.git'],
+    ['.git/config', '.git'],
+    ['.claude/settings.json', '.claude'],
+    ['.mcp.json', '.mcp.json'],
+    ['CLAUDE.md', 'CLAUDE.md'],
+    ['packages/web/AGENTS.md', 'AGENTS.md'],
+    ['.vscode/tasks.json', '.vscode'],
+    ['.github/workflows/ci.yml', '.github/workflows'],
+    ['.husky/pre-push', '.husky'],
+    ['.devcontainer/devcontainer.json', '.devcontainer'],
+    ['.envrc', '.envrc'],
+  ])('refuses a write to %s through a wildcard', (file, place) => {
+    const decision = policy.checkCall('write_file', { path: inProject(file) });
+    expect(decision).toEqual({
+      allowed: false,
+      reason:
+        `argument "path" of "write_file" writes to ${place}, where a file can run code or ` +
+        `change an agent's settings; a pattern has to name ${place} to allow it`,
+    });
+  });
+
+  it('ignores case, as Windows and macOS file systems do', () => {
+    expect(policy.checkCall('write_file', { path: inProject('.GIT/hooks/x') }).allowed).toBe(false);
+    expect(policy.checkCall('write_file', { path: inProject('claude.md') }).allowed).toBe(false);
+  });
+
+  it('still allows ordinary files, dotfiles and look-alike names', () => {
+    for (const file of ['src/a.ts', '.env', '.github/ISSUE_TEMPLATE/bug.md', 'docs/git/x.md']) {
+      expect(policy.checkCall('write_file', { path: inProject(file) })).toEqual({ allowed: true });
+    }
+  });
+
+  it('allows a protected place that a pattern names', () => {
+    expect(policy.checkCall('editFile', { path: inProject('.vscode/tasks.json') }).allowed).toBe(
+      true,
+    );
+    expect(policy.checkCall('editFile', { path: inProject('.git/config') }).allowed).toBe(false);
+  });
+
+  it('leaves reads alone', () => {
+    expect(policy.checkCall('read_file', { path: inProject('.git/config') }).allowed).toBe(true);
+    expect(policy.checkCall('read_file', { path: inProject('CLAUDE.md') }).allowed).toBe(true);
+  });
+
+  it('follows writes: false and writes: true over the name', () => {
+    expect(policy.checkCall('save_note', { path: inProject('.git/x') }).allowed).toBe(true);
+    expect(policy.checkCall('sync', { path: inProject('.git/x') }).allowed).toBe(false);
+  });
+
+  it('protects login scripts and keys under a home-wide rule', () => {
+    expect(policy.checkCall('write_home', { path: '~/.ssh/authorized_keys' }).allowed).toBe(false);
+    expect(policy.checkCall('write_home', { path: '~/.bashrc' }).allowed).toBe(false);
+    expect(policy.checkCall('write_home', { path: '~/notes/today.md' }).allowed).toBe(true);
+  });
+
+  it('still says "outside" for a path no pattern covers', () => {
+    expect(policy.checkCall('write_file', { path: `${root}/elsewhere/.git/x` })).toEqual({
+      allowed: false,
+      reason: 'argument "path" of "write_file" is outside what the policy allows',
+    });
+  });
+});
+
 describe('labels and content rules', () => {
   const policy = policyFor(`
 servers:

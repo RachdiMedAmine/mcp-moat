@@ -39,6 +39,8 @@ const ToolRule = z.union([
     labels: Labels.optional(),
     args: z.record(z.string(), ArgPatterns).optional(),
     to: Destinations.optional(),
+    /** Whether the tool writes, which keeps its path rules out of protected places (ADR 0026). */
+    writes: z.boolean().optional(),
   }),
 ]);
 

@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Tools that write cannot reach `.git`, `.vscode`, `.claude`, `CLAUDE.md`, `.github/workflows`,
+  shell profiles and other places that run code through a wildcard in a path rule. A pattern
+  that names the place allows it. `writes: true` and `writes: false` override what the tool's
+  name suggests (ADR 0026).
+
 ## 0.3.0-beta.2 - 2026-12-13
 
 ### Fixed
