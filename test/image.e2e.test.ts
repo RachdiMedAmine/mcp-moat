@@ -106,7 +106,12 @@ describe.skipIf(image === '')('the Docker image', () => {
     expect(questions).toEqual([expect.stringContaining('"me/public"')]);
     await client.close();
 
-    expect((await readdir(config)).sort()).toEqual(['moat.audit', 'moat.pins.json', 'moat.yaml']);
+    expect((await readdir(config)).sort()).toEqual([
+      'moat.audit',
+      'moat.key',
+      'moat.pins.json',
+      'moat.yaml',
+    ]);
   });
 
   it('runs without a network when no server needs one, and cannot change its own config', async () => {
@@ -128,11 +133,14 @@ describe.skipIf(image === '')('the Docker image', () => {
     expect(await readFile(path.join(project, 'todo.txt'), 'utf8')).toBe('buy milk');
   });
 
-  it('refuses to start when its pins and audit log would be lost', async () => {
+  it('refuses to start when its key, pins and audit log would be lost', async () => {
     const { config } = await init('only-file', ['notion']);
     const file = mount(path.join(config, 'moat.yaml'), '/moat/moat.yaml');
     const run = await docker('run', '--rm', '-i', '-e', 'NOTION_TOKEN=x', ...file, image);
-    expect([run.code, run.stderr]).toEqual([2, expect.stringMatching(/cannot create the audit/)]);
+    expect([run.code, run.stderr]).toEqual([
+      2,
+      expect.stringMatching(/cannot use the audit signing key/),
+    ]);
   });
 
   it('stops at once when Docker asks it to', async () => {

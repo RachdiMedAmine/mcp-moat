@@ -17,8 +17,8 @@ docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" \
 privileges, and passes in only the tokens the servers need.
 
 <Callout type="warn" title="Mount the folder, not the file">
-  The pins and the audit log are kept beside the config. mcp-moat refuses to start if it would lose
-  them.
+  The pins, the audit log and its signing key are kept beside the config. mcp-moat refuses to start
+  if it would lose them.
 </Callout>
 
 ## Add another server

@@ -123,8 +123,8 @@ docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" ghcr.io/rach
 
 `init` prints the client entry to use. It mounts your project and the config read only, drops all
 privileges, and passes in only the tokens the servers need. Mount the folder that holds the
-config, not just the file: the pins and the audit log are kept there, and mcp-moat refuses to
-start if it would lose them.
+config, not just the file: the pins, the audit log and its signing key are kept there, and
+mcp-moat refuses to start if it would lose them.
 
 To use another server, build an image from this one:
 
