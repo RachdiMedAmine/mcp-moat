@@ -18,8 +18,10 @@ filesystem:
     list_allowed_directories: allow
 
     # Writing keeps data on this machine, but can change what runs on it: a script, a Git hook.
-    # To let the agent write, replace `deny` with `allow`, or limit where:
-    #   write_file: { args: { path: '/home/me/project/docs/**' } }
+    # To let the agent write, give it a path rule rather than `allow`:
+    #   write_file: { args: { path: '/home/me/project/**' } }
+    # With a rule, writes to .git, .vscode, .claude, CLAUDE.md and other places that run code
+    # are refused unless the pattern names them (ADR 0026).
     write_file: deny
     append_file: deny
     edit_file: deny

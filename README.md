@@ -123,13 +123,13 @@ docker run --rm -v "$PWD/moat:/moat" -v "$HOME/projects/site:/work" ghcr.io/rach
 
 `init` prints the client entry to use. It mounts your project and the config read only, drops all
 privileges, and passes in only the tokens the servers need. Mount the folder that holds the
-config, not just the file: the pins and the audit log are kept there, and mcp-moat refuses to
-start if it would lose them.
+config, not just the file: the pins, the audit log and its signing key are kept there, and
+mcp-moat refuses to start if it would lose them.
 
 To use another server, build an image from this one:
 
 ```dockerfile
-FROM ghcr.io/rachdimedamine/mcp-moat:0.3.0-beta.2
+FROM ghcr.io/rachdimedamine/mcp-moat:0.4.0-beta.1
 USER root
 RUN npm install -g some-mcp-server@1.2.3
 USER node
@@ -156,10 +156,12 @@ Commit the pin file with the config, and a changed tool shows up as a diff.
 
 Secrets in what servers send back (tool results, resources, prompts, errors, log messages)
 are replaced with `[redacted:<kind>]` before the client sees them, and an `egress` call whose
-arguments carry a secret is refused. Built-in kinds: AWS, GitHub, GitLab, Slack, Stripe,
-Google, OpenAI and Anthropic keys, JWTs, private keys and passwords in URLs. Only known
+arguments carry a secret is refused. There are 50 built-in kinds: cloud keys (AWS, Azure
+storage, Google, DigitalOcean), code hosts and registries (GitHub, GitLab, npm, PyPI, Docker
+Hub), secret stores, work tools and webhooks (Slack, Discord, Atlassian, Linear, Notion),
+payments, monitoring, AI providers, JWTs, private keys and passwords in URLs. Only known
 formats are detected, so a plain password or an unknown token still gets through; add your
-own formats as patterns. ADR 0014 explains the choices and limits.
+own formats as patterns. ADRs 0014 and 0029 explain the choices and limits.
 
 ```yaml
 redaction:
@@ -175,11 +177,16 @@ A server that is meant to hand out secrets can be exempted with `redaction: off`
 
 Each session writes a JSON Lines log beside the config (`moat.yaml` gets `moat.audit/`): every
 call forwarded, refused or asked about, with the rule and the reason, and pin events. Each
-entry carries the hash of the one before it, so editing or removing an entry is detected:
+entry carries the hash of the one before it, so editing or removing an entry is detected, and is
+signed with a key created beside the config on first use (`moat.key`; keep it out of Git):
 
 ```sh
-mcp-moat audit moat.audit/
+mcp-moat audit moat.audit/                    # shows the fingerprint of the signing key
+mcp-moat audit --key <fingerprint> moat.audit/   # every log must be signed by that key
 ```
+
+Keep the fingerprint somewhere the logs are not. A rewritten log with every hash recomputed
+then fails `--key` (ADR 0028).
 
 To read them, oldest first across every session:
 
@@ -262,6 +269,12 @@ Tool rules:
   result the model can read.
 - `args` rules are globs on top-level arguments. Patterns starting with `/`, `~/` or a drive
   letter are matched as paths, after resolving `..`, so `~/projects/../.ssh/id_rsa` is refused.
+  Links are followed too: a path must be inside the pattern as written and where it really
+  leads (ADR 0027).
+- A tool that writes cannot reach places where a file runs code or changes an agent's settings
+  through a wildcard: `.git`, `.vscode`, `.claude`, `CLAUDE.md`, `.github/workflows`, shell
+  profiles and others (ADR 0026). Name the place in a pattern to allow it. A tool writes if its
+  name says so (`write_file`, `editFile`) or its rule says `writes: true`.
 - `command` is split on spaces; use a list (`[npx, -y, pkg, "/path with spaces"]`) when an
   argument contains spaces. In single-server mode it can also be given after `--`.
 - `url` replaces `command` for a remote server; `headers` go with it.
@@ -322,7 +335,8 @@ Session rules:
 - `sampling` is `deny` by default: a server cannot have the client's model write text for it
   unless the server is given `sampling: allow`.
 - `audit` writes the log described above. `audit: { dir: logs, arguments: full }` changes
-  the folder and logs arguments in full; `audit: off` turns it off.
+  the folder and logs arguments in full; `audit: { key: <file> }` moves the signing key and
+  `key: off` stops signing; `audit: off` turns the log off.
 - `redaction: off` on a server exempts it from secret checks; the top-level `redaction` key is
   described under "Secret redaction" above.
 - `pinning` is `block` by default: changed and new tools are withheld until pinned. `log`
@@ -335,7 +349,7 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats.
 
 ## Roadmap
 

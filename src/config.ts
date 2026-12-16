@@ -39,6 +39,8 @@ const ToolRule = z.union([
     labels: Labels.optional(),
     args: z.record(z.string(), ArgPatterns).optional(),
     to: Destinations.optional(),
+    /** Whether the tool writes, which keeps its path rules out of protected places (ADR 0026). */
+    writes: z.boolean().optional(),
   }),
 ]);
 
@@ -173,6 +175,11 @@ const AuditConfig = z.union([
     /** The folder for the logs, relative to the config; by default `<config name>.audit`. */
     dir: z.string().min(1).optional(),
     arguments: z.enum(['digest', 'full']).default('digest'),
+    /**
+     * The key that signs the logs, relative to the config; by default `<config name>.key` beside
+     * it, created on first use. `off` writes unsigned logs (ADR 0028).
+     */
+    key: z.union([z.literal('off'), z.string().min(1)]).optional(),
   }),
 ]);
 

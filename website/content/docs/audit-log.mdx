@@ -36,8 +36,27 @@ mcp-moat audit moat.audit/
 It exits with 1 if a log is broken. `logs` checks as it reads, and leaves out everything after a
 break.
 
-The chain cannot show that a whole file was deleted, that a log was cut short, or that someone rewrote
-it and recomputed every hash.
+## Signatures
+
+Every entry is also signed, with a key mcp-moat creates beside the config the first time it runs:
+`moat.yaml` gets `moat.key`. It prints the key's fingerprint then, and `mcp-moat audit` shows it for
+each log:
+
+```
+moat.audit/20261216T120000Z-3f9a.jsonl: intact, 42 entries, closed, signed by 6b1f…
+```
+
+Keep the fingerprint somewhere the logs are not, and check with it:
+
+```sh
+mcp-moat audit --key 6b1f0c… moat.audit/
+```
+
+A log that someone rewrote, recomputing every hash, then fails: it is unsigned, or signed by another
+key. Keep `moat.key` out of Git and backups you share; anyone who has it can sign.
+
+What a signature cannot show: that a log was cut short, that a whole file was deleted, or that it was
+rewritten by someone who could read the key.
 
 ## Settings
 
@@ -45,6 +64,7 @@ it and recomputed every hash.
 audit:
   dir: logs # relative to the config
   arguments: full # store arguments as they are
+  key: keys/moat.key # the signing key, relative to the config; `off` to sign nothing
 ```
 
 `audit: off` turns it off. If the log is on and cannot be written, mcp-moat refuses calls rather than

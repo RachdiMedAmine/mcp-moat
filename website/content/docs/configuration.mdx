@@ -89,5 +89,29 @@ read_text_file:
 Patterns that start with `/`, `~/` or a drive letter are matched as paths, after `..` is resolved, so
 `~/projects/../.ssh/id_rsa` is refused.
 
-Path rules judge the path as written. A symlink inside the folder that points outside it is not
-noticed.
+## Protected places
+
+A tool that writes cannot reach these through a wildcard, because a file there runs a program or
+changes what an agent does:
+
+- Git and CI: `.git`, `.husky`, `.pre-commit-config.yaml`, `.github/workflows`, `.github/actions`
+- Agents: `.claude`, `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor`, `.codex`,
+  `.gemini`, `.windsurf`, `.continue` and their rule files
+- Editors: `.vscode`, `.idea`, `.zed`, `.devcontainer`
+- Login and shell: shell profiles, `.envrc`, `.npmrc`, `.ssh`, `.aws`, `.gnupg`, autostart folders
+
+With `write_file: { args: { path: '~/projects/**' } }`, the agent can change `src/app.ts` but not
+`.vscode/tasks.json`. To allow one place, name it:
+
+```yaml
+write_file:
+  args: { path: ['~/projects/**', '~/projects/app/.vscode/**'] }
+```
+
+A tool writes if its name says so (`write_file`, `editFile`, `create_directory`). Set
+`writes: true` on a tool whose name does not, or `writes: false` to turn the check off for it.
+Reads are not affected.
+
+Links are followed. A path has to be inside the pattern as written and also where it really leads,
+so a symlink inside `~/projects` that points to `~/.ssh` is refused. This only covers the machine
+mcp-moat runs on: for a remote server, links on its side are not seen.

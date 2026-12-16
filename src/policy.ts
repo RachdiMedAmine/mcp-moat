@@ -3,6 +3,8 @@ import path from 'node:path';
 import picomatch from 'picomatch';
 import type { ContentRule, Label, PinMode, ServerConfig } from './config.js';
 import { compileDestinations, type DestinationReader } from './destinations.js';
+import { protectedPlace, soundsLikeWrite } from './protected.js';
+import { realPath } from './real-path.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
 
@@ -26,7 +28,10 @@ export interface ServerPolicy {
   checksSecrets: boolean;
 }
 
-type Matcher = (value: string) => boolean;
+/** Why a value fails an argument rule, or `undefined` when it passes. */
+type Matcher = (value: string) => string | undefined;
+
+const OUTSIDE = 'is outside what the policy allows';
 
 export function compilePolicy(server: ServerConfig): ServerPolicy {
   const argMatchers = new Map<string, Map<string, Matcher>>();
@@ -34,9 +39,11 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
   for (const [tool, rule] of Object.entries(server.tools)) {
     if (typeof rule === 'object' && rule.to) destinations.set(tool, compileDestinations(rule.to));
     if (typeof rule === 'object' && rule.args) {
+      const writes = rule.writes ?? soundsLikeWrite(tool);
       const matchers = new Map<string, Matcher>();
       for (const [arg, patterns] of Object.entries(rule.args)) {
-        matchers.set(arg, compileArgPatterns(Array.isArray(patterns) ? patterns : [patterns]));
+        const list = Array.isArray(patterns) ? patterns : [patterns];
+        matchers.set(arg, compileArgPatterns(list, writes));
       }
       argMatchers.set(tool, matchers);
     }
@@ -84,11 +91,9 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
               reason: `argument "${arg}" of "${name}" must be a string to be checked`,
             };
           }
-          if (!matches(item)) {
-            return {
-              allowed: false,
-              reason: `argument "${arg}" of "${name}" is outside what the policy allows`,
-            };
+          const problem = matches(item);
+          if (problem !== undefined) {
+            return { allowed: false, reason: `argument "${arg}" of "${name}" ${problem}` };
           }
         }
       }
@@ -97,20 +102,70 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
   };
 }
 
-function compileArgPatterns(patterns: string[]): Matcher {
-  const matchers = patterns.map(compileArgPattern);
-  return (value) => matchers.some((match) => match(value));
+function compileArgPatterns(patterns: string[], writes: boolean): Matcher {
+  const matchers = patterns.map((pattern) => compileArgPattern(pattern, writes));
+  return (value) => {
+    let problem = OUTSIDE;
+    for (const match of matchers) {
+      const result = match(value);
+      if (result === undefined) return undefined;
+      // A pattern that covers the path but not its protected place says more than "outside".
+      if (result !== OUTSIDE) problem = result;
+    }
+    return problem;
+  };
 }
 
-function compileArgPattern(pattern: string): Matcher {
+function compileArgPattern(pattern: string, writes: boolean): Matcher {
   if (isPathPattern(pattern)) {
     const nocase = process.platform === 'win32';
-    const match = picomatch(toPosix(path.resolve(expandHome(pattern))), { dot: true, nocase });
-    // Resolving the value collapses "..", so "~/projects/../.ssh/id_rsa" is judged as the path
-    // the server would actually open, not as the string the model wrote.
-    return (value) => match(toPosix(path.resolve(expandHome(value))));
+    const written = toPosix(path.resolve(expandHome(pattern)));
+    const matchWritten = picomatch(written, { dot: true, nocase });
+    const { base, glob } = picomatch.scan(written);
+    const matchers = new Map<string, (value: string) => boolean>();
+    const matcherFor = (realPattern: string) => {
+      let match = matchers.get(realPattern);
+      if (!match) {
+        match = picomatch(realPattern, { dot: true, nocase });
+        matchers.set(realPattern, match);
+      }
+      return match;
+    };
+    return (value) => {
+      // Resolving the value collapses "..", so "~/projects/../.ssh/id_rsa" is judged as the
+      // path the server would open if it cleans paths up itself.
+      const target = toPosix(path.resolve(expandHome(value)));
+      if (!matchWritten(target)) return OUTSIDE;
+      // The value and the folder the pattern names are also judged where they really are, with
+      // links followed and ".." applied as the system applies it, for servers that pass the
+      // path on as they got it (ADR 0027). Both are looked up at each call, since a link can
+      // appear or change between calls.
+      let realTarget: string;
+      let realPattern: string;
+      try {
+        realTarget = toPosix(realPath(absolute(expandHome(value))));
+        const realBase = toPosix(realPath(path.resolve(base)));
+        realPattern = glob === '' ? realBase : `${realBase.replace(/\/$/, '')}/${glob}`;
+      } catch (error) {
+        return `cannot be followed to a real path (${(error as Error).message})`;
+      }
+      if (!matcherFor(realPattern)(realTarget)) return OUTSIDE;
+      if (!writes) return undefined;
+      // Both spellings count: a link named ".vscode" is still where an editor looks.
+      const place = protectedPlace(target, written) ?? protectedPlace(realTarget, realPattern);
+      return place === undefined
+        ? undefined
+        : `writes to ${place}, where a file can run code or change an agent's settings; ` +
+            `a pattern has to name ${place} to allow it`;
+    };
   }
-  return picomatch(pattern, { dot: true });
+  const match = picomatch(pattern, { dot: true });
+  return (value) => (match(value) ? undefined : OUTSIDE);
+}
+
+/** An absolute path without collapsing "..", which only the file system can apply correctly. */
+function absolute(p: string): string {
+  return path.isAbsolute(p) ? p : `${process.cwd()}${path.sep}${p}`;
 }
 
 function isPathPattern(pattern: string): boolean {

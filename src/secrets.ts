@@ -3,23 +3,78 @@
  * shape (a fixed prefix, a key header, a labelled assignment) so that ordinary text rarely
  * matches. Generic high-entropy strings are deliberately not detected: see ADR 0014.
  *
- * Order matters: a string is rewritten kind by kind, and `anthropic-key` has to come before
- * `openai-key`, whose prefix it shares.
+ * Order matters: a string is rewritten kind by kind, and `anthropic-key` and `openrouter-key`
+ * have to come before `openai-key`, whose prefix they share.
  */
 const BUILT_IN = {
   'private-key':
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  'pgp-private-key':
+    /-----BEGIN PGP PRIVATE KEY BLOCK-----[\s\S]*?(?:-----END PGP PRIVATE KEY BLOCK-----|$)/g,
+  'age-secret-key': /\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b/g,
+
+  // Cloud providers.
   'aws-access-key': /\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b/g,
   // AWS secret keys have no prefix; only the conventional name next to one makes it certain.
   'aws-secret-key':
     /(?<=aws_?secret_?access_?key["']?\s*[:=]\s*["']?)[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])/gi,
-  'github-token': /\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b/g,
-  'gitlab-token': /\bglpat-[A-Za-z0-9_-]{20,}/g,
-  'slack-token': /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
-  'stripe-key': /\b[rs]k_live_[A-Za-z0-9]{20,}\b/g,
+  // The same holds for Azure storage keys, which follow AccountKey= in a connection string.
+  'azure-storage-key': /(?<=AccountKey=)[A-Za-z0-9+/]{86}==/g,
   'google-api-key': /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g,
+  'google-oauth-secret': /\bGOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])/g,
+  'google-oauth-token': /\bya29\.[A-Za-z0-9_-]{30,}/g,
+  'digitalocean-token': /\bdo[opr]_v1_[a-f0-9]{64}\b/g,
+  'heroku-key': /\bHRKU-[A-Za-z0-9_-]{58,}/g,
+  'databricks-token': /\bdapi[a-f0-9]{32}(?:-\d)?\b/g,
+
+  // Code hosting, packages and CI.
+  'github-token': /\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b/g,
+  'gitlab-token': /\bgl(?:pat|dt|rt|ptt|cbt|imt|soat|ft|oas|agent)-[A-Za-z0-9_-]{20,}/g,
+  'npm-token': /\bnpm_[A-Za-z0-9]{36}\b/g,
+  'pypi-token': /\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}/g,
+  'docker-hub-token': /\bdckr_pat_[A-Za-z0-9_-]{27,}/g,
+  'vault-token': /\bhv[sb]\.[A-Za-z0-9_-]{90,}/g,
+  'terraform-token': /\b[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,}/g,
+  'doppler-token': /\bdp\.(?:pt|st|sa|ct|scim|audit)\.[A-Za-z0-9]{40,}/g,
+
+  // Work tools.
+  'slack-token': /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
+  'slack-webhook':
+    /\bhttps:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9/_-]{20,}/g,
+  'discord-webhook':
+    /\bhttps:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]{60,}/g,
+  'telegram-bot-token': /\b\d{8,10}:AA[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])/g,
+  'atlassian-token': /\bATATT3[A-Za-z0-9_=-]{100,}/g,
+  'linear-key': /\blin_api_[A-Za-z0-9]{40}\b/g,
+  'notion-token': /\b(?:secret_[A-Za-z0-9]{43}|ntn_[A-Za-z0-9]{40,})\b/g,
+  'figma-token': /\bfigd_[A-Za-z0-9_-]{40,}/g,
+  'postman-key': /\bPMAK-[a-f0-9]{24}-[a-f0-9]{34}\b/g,
+
+  // Payments and messaging.
+  'stripe-key': /\b[rs]k_live_[A-Za-z0-9]{20,}\b/g,
+  'stripe-webhook-secret': /\bwhsec_[A-Za-z0-9]{32,}\b/g,
+  'square-token': /\bsq0(?:atp|csp)-[A-Za-z0-9_-]{22,}/g,
+  'shopify-token': /\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b/g,
+  'sendgrid-key': /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  'mailgun-key': /\bkey-[0-9a-f]{32}\b/g,
+  'mailchimp-key': /\b[0-9a-f]{32}-us\d{1,2}\b/g,
+
+  // Monitoring and data.
+  'grafana-token': /\b(?:glsa_[A-Za-z0-9]{32}_[a-f0-9]{8}\b|glc_[A-Za-z0-9+/]{32,}={0,2})/g,
+  'sentry-token': /\b(?:sntrys_[A-Za-z0-9+/=_-]{40,}|sntryu_[a-f0-9]{64}\b)/g,
+  'new-relic-key': /\bNRAK-[A-Z0-9]{27}\b/g,
+  'supabase-key': /\b(?:sbp_[a-f0-9]{40}\b|sb_secret_[A-Za-z0-9_-]{20,})/g,
+
+  // AI providers. Anthropic and OpenRouter come before OpenAI, whose prefix they share.
   'anthropic-key': /\bsk-ant-[A-Za-z0-9_-]{32,}/g,
+  'openrouter-key': /\bsk-or-v1-[a-f0-9]{64}\b/g,
   'openai-key': /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{32,}/g,
+  'huggingface-token': /\bhf_[A-Za-z0-9]{34,}\b/g,
+  'groq-key': /\bgsk_[A-Za-z0-9]{52}\b/g,
+  'xai-key': /\bxai-[A-Za-z0-9]{70,}\b/g,
+  'replicate-token': /\br8_[A-Za-z0-9]{37}\b/g,
+  'perplexity-key': /\bpplx-[A-Za-z0-9]{48}\b/g,
+
   // The password in a URL such as postgres://app:password@db; the user name and host stay.
   'url-password': /(?<=\b[a-z][a-z0-9+.-]*:\/\/[^\s:/?#@]*:)[^\s/?#@]+(?=@)/gi,
   jwt: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/g,

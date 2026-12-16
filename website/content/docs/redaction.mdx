@@ -11,8 +11,19 @@ It works without any configuration.
 
 ## What it recognises
 
-AWS, GitHub, GitLab, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs, private keys, and
-passwords in URLs.
+50 formats, each with a prefix or frame that ordinary text rarely has:
+
+| Group               | Kinds                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keys                | `private-key`, `pgp-private-key`, `age-secret-key`, `jwt`, `url-password`                                                                                                      |
+| Cloud               | `aws-access-key`, `aws-secret-key`, `azure-storage-key`, `google-api-key`, `google-oauth-secret`, `google-oauth-token`, `digitalocean-token`, `heroku-key`, `databricks-token` |
+| Code, packages, CI  | `github-token`, `gitlab-token`, `npm-token`, `pypi-token`, `docker-hub-token`, `vault-token`, `terraform-token`, `doppler-token`                                               |
+| Work tools          | `slack-token`, `slack-webhook`, `discord-webhook`, `telegram-bot-token`, `atlassian-token`, `linear-key`, `notion-token`, `figma-token`, `postman-key`                         |
+| Payments and mail   | `stripe-key`, `stripe-webhook-secret`, `square-token`, `shopify-token`, `sendgrid-key`, `mailgun-key`, `mailchimp-key`                                                         |
+| Monitoring and data | `grafana-token`, `sentry-token`, `new-relic-key`, `supabase-key`                                                                                                               |
+| AI providers        | `anthropic-key`, `openai-key`, `openrouter-key`, `huggingface-token`, `groq-key`, `xai-key`, `replicate-token`, `perplexity-key`                                               |
+
+Any of them can be turned off by name with `disable`.
 
 <Callout type="warn" title="Only known formats are found">
   A plain password, an unknown token, or a secret that is encoded or split in two still gets
