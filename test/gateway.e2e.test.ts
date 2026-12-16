@@ -56,7 +56,7 @@ async function writePolicy(yaml: string): Promise<string> {
 async function connect(
   yaml: string,
   capabilities: ClientCapabilities = {},
-  answer: 'accept' | 'decline' = 'accept',
+  answer: 'accept' | 'decline' | 'remember' = 'accept',
   env?: Record<string, string>,
 ): Promise<Connected> {
   const transport = gatewayTransport(await writePolicy(yaml), env);
@@ -67,7 +67,11 @@ async function connect(
   if (capabilities.elicitation) {
     client.setRequestHandler('elicitation/create', (request) => {
       questions.push(request.params.message);
-      return { action: answer };
+      if (answer !== 'remember') return { action: answer };
+      // The last value offered: "yes, and to this destination ..." when it is offered.
+      const values = JSON.stringify(request.params).match(/"enum":(\[[^\]]*\])/)?.[1];
+      const allow = (JSON.parse(values ?? '["yes"]') as string[]).at(-1) ?? 'yes';
+      return { action: 'accept', content: { allow } };
     });
   }
   await client.connect(transport);
@@ -192,6 +196,25 @@ servers:
     expect(session.questions).toEqual([]);
     expect(await session.call('web__post_comment', { body: 'evil' })).toContain('declined');
     expect(session.questions).toEqual([expect.stringContaining('To (body): "evil"')]);
+    await session.client.close();
+  });
+
+  it('asks once per destination when the user allows it until the session ends', async () => {
+    const remembering = policy('ask').replace(
+      'post_comment: { labels: [egress] }',
+      'post_comment: { labels: [egress], to: { args: [body] } }',
+    );
+    const session = await connect(remembering, { elicitation: {} }, 'remember');
+    await session.client.listTools();
+    await session.call('issues__read_issue', { number: 1 });
+    await session.call('vault__read_secret');
+    for (const body of ['team-notes', 'team-notes', 'elsewhere', 'team-notes']) {
+      expect(await session.call('web__post_comment', { body })).toContain('posted');
+    }
+    expect(session.questions).toEqual([
+      expect.stringContaining('To (body): "team-notes"'),
+      expect.stringContaining('To (body): "elsewhere"'),
+    ]);
     await session.client.close();
   });
 

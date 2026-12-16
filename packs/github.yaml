@@ -5,6 +5,12 @@
 #
 # One tool reads public and private repositories alike, so reading counts as both untrusted and
 # private. That includes names of branches, tags and labels, which other people choose.
+#
+# Tools marked `from` read one repository. mcp-moat asks GitHub, without a token, whether it is
+# public, once per repository, and a read from a public one is not private (ADR 0033). A
+# search counts only when its query is limited to repositories by `repo:`. A repository it
+# cannot check keeps both labels. The tools left out can return what is not public even from
+# a public repository: draft releases, security alerts, collaborators.
 github:
   command:
     - docker
@@ -18,45 +24,47 @@ github:
   env: [GITHUB_PERSONAL_ACCESS_TOKEN]
   tools:
     # Issues, pull requests and discussions
-    issue_read: { labels: [untrusted, private] }
-    list_issues: { labels: [untrusted, private] }
-    search_issues: { labels: [untrusted, private] }
-    pull_request_read: { labels: [untrusted, private] }
-    list_pull_requests: { labels: [untrusted, private] }
-    search_pull_requests: { labels: [untrusted, private] }
-    get_discussion: { labels: [untrusted, private] }
-    get_discussion_comments: { labels: [untrusted, private] }
-    list_discussions: { labels: [untrusted, private] }
-    list_discussion_categories: { labels: [untrusted, private] }
-    get_label: { labels: [untrusted, private] }
-    list_label: { labels: [untrusted, private] }
+    issue_read: { labels: [untrusted, private], from: &repo { args: [owner/repo], public: github } }
+    list_issues: { labels: [untrusted, private], from: *repo }
+    search_issues:
+      { labels: [untrusted, private], from: { args: [owner/repo], search: query, public: github } }
+    pull_request_read: { labels: [untrusted, private], from: *repo }
+    list_pull_requests: { labels: [untrusted, private], from: *repo }
+    search_pull_requests:
+      { labels: [untrusted, private], from: { args: [owner/repo], search: query, public: github } }
+    get_discussion: { labels: [untrusted, private], from: *repo }
+    get_discussion_comments: { labels: [untrusted, private], from: *repo }
+    list_discussions: { labels: [untrusted, private], from: *repo }
+    list_discussion_categories: { labels: [untrusted, private], from: *repo }
+    get_label: { labels: [untrusted, private], from: *repo }
+    list_label: { labels: [untrusted, private], from: *repo }
     ui_get: { labels: [untrusted, private] }
     list_issue_types: { labels: [private] }
     list_issue_fields: { labels: [private] }
 
     # Repositories
-    get_file_contents: { labels: [untrusted, private] }
-    get_repository_tree: { labels: [untrusted, private] }
-    get_commit: { labels: [untrusted, private] }
-    list_commits: { labels: [untrusted, private] }
-    list_branches: { labels: [untrusted, private] }
-    list_tags: { labels: [untrusted, private] }
-    get_tag: { labels: [untrusted, private] }
+    get_file_contents: { labels: [untrusted, private], from: *repo }
+    get_repository_tree: { labels: [untrusted, private], from: *repo }
+    get_commit: { labels: [untrusted, private], from: *repo }
+    list_commits: { labels: [untrusted, private], from: *repo }
+    list_branches: { labels: [untrusted, private], from: *repo }
+    list_tags: { labels: [untrusted, private], from: *repo }
+    get_tag: { labels: [untrusted, private], from: *repo }
     list_releases: { labels: [untrusted, private] }
-    get_latest_release: { labels: [untrusted, private] }
-    get_release_by_tag: { labels: [untrusted, private] }
-    search_code: { labels: [untrusted, private] }
-    search_commits: { labels: [untrusted, private] }
-    search_repositories: { labels: [untrusted, private] }
+    get_latest_release: { labels: [untrusted, private], from: *repo }
+    get_release_by_tag: { labels: [untrusted, private], from: *repo }
+    search_code: { labels: [untrusted, private], from: { search: query, public: github } }
+    search_commits: { labels: [untrusted, private], from: { search: query, public: github } }
+    search_repositories: { labels: [untrusted, private], from: { search: query, public: github } }
     list_starred_repositories: { labels: [untrusted, private] }
     list_repository_collaborators: { labels: [private] }
     repository_ruleset_read: { labels: [private] }
     custom_properties_read: { labels: [private] }
 
     # Workflow runs, alerts, projects, gists, notifications
-    actions_get: { labels: [untrusted, private] }
-    actions_list: { labels: [untrusted, private] }
-    get_job_logs: { labels: [untrusted, private] }
+    actions_get: { labels: [untrusted, private], from: *repo }
+    actions_list: { labels: [untrusted, private], from: *repo }
+    get_job_logs: { labels: [untrusted, private], from: *repo }
     get_code_scanning_alert: { labels: [untrusted, private] }
     list_code_scanning_alerts: { labels: [untrusted, private] }
     get_code_quality_finding: { labels: [untrusted, private] }

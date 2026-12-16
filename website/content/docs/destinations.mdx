@@ -27,6 +27,10 @@ The arguments that hold a destination. Join two that only mean something togethe
 
 List all of them. One you leave out is not checked, and `bcc` is an easy one to forget.
 
+Fields of one object, such as `parent.page_id` and `parent.database_id`, are read as
+alternatives: the object holds one of them. It may hold nothing else except a `type` naming the
+field it holds. Anything more makes the call unclear.
+
 ## `trusted`
 
 A call whose destinations **all** match does not count as a way out, and goes through without a
@@ -50,6 +54,16 @@ calendar, for instance.
 
 Do not use it where a missing destination means an existing one. A reply without a recipient still
 goes to someone.
+
+## Once per destination
+
+When mcp-moat can read every destination of a call, its question offers a third answer: **yes,
+and to this destination until the session ends**. Later calls to the same server and the same
+destinations then go through without a question, whatever the session reads in between. A new
+session asks again, and secrets are still checked.
+
+Choose it for the repository or page you are working on. Anything you would allow for good
+belongs in `trusted`.
 
 ## Secrets
 

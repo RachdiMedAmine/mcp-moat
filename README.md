@@ -53,8 +53,9 @@ every tool of one version of that server may do, with the reasons, and denies th
 file before you use it, then change what does not fit: it is an ordinary config, described below.
 ADR 0020 explains how the packs were made and checked.
 
-If the agent works in a private repository of yours, add `--trust owner/repo`: writes to it then
-need no question. `init` asks GitHub and refuses a public repository.
+At a terminal, `init` offers to let the agent write in the folder (places that run code, such as
+`.git`, stay refused), and to trust the folder's GitHub repository if GitHub does not show it as
+public. Elsewhere, pass `--write` and `--trust owner/repo`.
 
 Once your client uses it, try it out: ask the agent to read a file and then to post something
 from it, and mcp-moat asks you first.
@@ -352,15 +353,16 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats, 0030 for the MCPMark replay, 0031 for trusting a repository.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links, 0028 for signed logs, 0029 for the secret formats, 0030 for the MCPMark replay, 0031 for what `init` offers, 0032 for asking once per destination,
+0033 for public sources.
 
 ## Roadmap
 
 [CHANGELOG.md](CHANGELOG.md) lists what is there. Next:
 
-- Fewer questions where they are not needed. Replaying 9,445 recorded agent runs through the
-  packs (docs/benchmark.md, "Agents at work") shows that trusting your own repository removes
-  nearly all of them on GitHub, while the Notion pack asks in most runs.
+- Fewer questions on Notion. Replaying 9,445 recorded agent runs through the packs
+  (docs/benchmark.md, "Agents at work") shows the Notion pack still asks in 78% of runs, because a
+  call does not show who can read a page.
 - What people who try the beta run into.
 - OAuth for remote servers.
 

@@ -21,6 +21,11 @@ export interface Destination {
   entries: DestinationEntry[];
   /** Why no outsider can receive the call's data; absent when one might. */
   safe?: 'trusted' | 'none';
+  /**
+   * Where the call goes, as one string, when every destination it names was read clearly:
+   * the same place gives the same string. Absent when that is not certain.
+   */
+  place?: string;
 }
 
 /**
@@ -51,12 +56,15 @@ export function compileDestinations(rule: DestinationRule): DestinationReader {
   const roots = rule.args.flatMap((path) =>
     JOINED.test(path) ? path.split('/') : [path.replace(/[[.].*$/, '')],
   );
+  const choices = alternatives(rule.args);
+  const single = rule.args.filter((arg) => !choices.has(arg.slice(0, arg.lastIndexOf('.'))));
   return {
     unknown: (declared) => [...new Set(roots)].filter((root) => !declared.has(root)),
     read(args, declared) {
-      const entries = rule.args.flatMap((arg) =>
-        valuesAt(args, arg).map((found) => ({ arg, ...found })),
-      );
+      const entries = [
+        ...single.flatMap((arg) => valuesAt(args, arg).map((found) => ({ arg, ...found }))),
+        ...[...choices].flatMap(([object, fields]) => chosen(args, object, fields)),
+      ];
       // An argument missing from the schema could be another destination, or show that the
       // rule names the wrong ones. Neither can be judged.
       const understood =
@@ -66,16 +74,62 @@ export function compileDestinations(rule: DestinationRule): DestinationReader {
       if (!understood) return { entries };
       if (entries.length === 0)
         return rule.none === 'allow' ? { entries, safe: 'none' } : { entries };
-      const trusted = entries.every(
-        ({ value, clear }) =>
-          clear && typeof value === 'string' && trusts.some((matches) => matches(value)),
+      const values = entries.flatMap(({ value, clear }) =>
+        clear && typeof value === 'string' ? [value] : [],
       );
-      return trusted ? { entries, safe: 'trusted' } : { entries };
+      if (values.length < entries.length) return { entries };
+      const place = JSON.stringify([...new Set(values)].sort());
+      const trusted = values.every((value) => trusts.some((matches) => matches(value)));
+      return trusted ? { entries, safe: 'trusted', place } : { entries, place };
     },
   };
 }
 
 type Found = Omit<DestinationEntry, 'arg'>;
+
+/**
+ * Paths such as `parent.page_id` and `parent.database_id`, which name fields of one object
+ * without lists on the way: the object holds one of them, so a missing one is not unclear.
+ * Grouped by the object's path, where two or more fields are named.
+ */
+function alternatives(paths: string[]): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const path of paths) {
+    if (JOINED.test(path) || path.includes('[]') || !path.includes('.')) continue;
+    const at = path.lastIndexOf('.');
+    const object = path.slice(0, at);
+    groups.set(object, [...(groups.get(object) ?? []), path.slice(at + 1)]);
+  }
+  return new Map([...groups].filter(([, fields]) => fields.length > 1));
+}
+
+/**
+ * The destinations an object of alternatives holds. It may hold only the named fields, and a
+ * `type` that names the one present, as in `{ type: 'page_id', page_id: '…' }`. Anything else
+ * could be a destination the rule does not know, so the object is then unclear.
+ */
+function chosen(
+  args: Record<string, unknown>,
+  object: string,
+  fields: string[],
+): DestinationEntry[] {
+  let value: unknown = args;
+  for (const name of object.split('.')) {
+    if (isAbsent(value)) return [];
+    if (!isRecord(value)) return [{ arg: object, value, clear: false }];
+    value = own(value, name);
+  }
+  if (isAbsent(value)) return [];
+  if (!isRecord(value)) return [{ arg: object, value, clear: false }];
+  const record = value;
+  const present = fields.filter((field) => !isAbsent(own(record, field)));
+  const named = (key: string) =>
+    fields.includes(key) || (key === 'type' && present.some((field) => record[key] === field));
+  if (present.length === 0 || !Object.keys(record).every(named)) {
+    return [{ arg: object, value: record, clear: false }];
+  }
+  return present.map((field) => ({ arg: `${object}.${field}`, value: record[field], clear: true }));
+}
 
 const isAbsent = (value: unknown) =>
   value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
@@ -168,6 +222,7 @@ function compileUrlPattern(pattern: string): Matcher {
 /** The part of a server's policy that says where its tools send data. */
 interface DestinationPolicy {
   destinationsOf(tool: string): DestinationReader | undefined;
+  sourcesOf?(tool: string): { unknown(declared: ReadonlySet<string>): string[] } | undefined;
 }
 
 /**
@@ -182,21 +237,31 @@ export class DeclaredArguments {
 
   /** Takes a tool as the client is about to see it. */
   note(server: string, tool: { name: string }, policy: DestinationPolicy): void {
-    const reader = policy.destinationsOf(tool.name);
-    if (reader === undefined) return;
+    const readers = [
+      ['to', policy.destinationsOf(tool.name), 'count as sending data out'],
+      ['from', policy.sourcesOf?.(tool.name), 'keep all their labels'],
+    ] as const;
+    if (readers.every(([, reader]) => reader === undefined)) return;
     const schema = 'inputSchema' in tool ? tool.inputSchema : undefined;
     const properties = isRecord(schema) && isRecord(schema.properties) ? schema.properties : {};
     const declared = new Set(Object.keys(properties));
     this.tools.set(key(server, tool.name), declared);
 
-    const unknown = reader.unknown(declared).join(', ');
-    const line =
-      `"to" of tool "${tool.name}" of "${server}" names arguments the tool does not have ` +
-      `(${unknown}), so its calls count as sending data out`;
-    // A client may list tools many times.
-    if (unknown === '' || this.reported.has(line)) return;
-    this.reported.add(line);
-    this.log(line);
+    for (const [rule, reader, effect] of readers) {
+      const unknown = reader?.unknown(declared).join(', ') ?? '';
+      const line =
+        `"${rule}" of tool "${tool.name}" of "${server}" names arguments the tool does not have ` +
+        `(${unknown}), so its calls ${effect}`;
+      // A client may list tools many times.
+      if (unknown === '' || this.reported.has(line)) continue;
+      this.reported.add(line);
+      this.log(line);
+    }
+  }
+
+  /** The arguments a tool declared when the client listed it, if it has a rule that needs them. */
+  declaredOf(server: string, tool: string): ReadonlySet<string> | undefined {
+    return this.tools.get(key(server, tool));
   }
 
   destination(

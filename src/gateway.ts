@@ -14,6 +14,7 @@ import {
   type Transport,
 } from '@modelcontextprotocol/server';
 import { DeclaredArguments } from './destinations.js';
+import { SourceLabels } from './sources.js';
 import type { PinGate } from './pins.js';
 import type { Redactor } from './redactor.js';
 import {
@@ -61,6 +62,8 @@ export interface GatewayOptions {
    * can do over stdio. `legacy` is for the 2025-era HTTP sessions of `--listen` (ADR 0015).
    */
   eras?: 'both' | 'legacy';
+  /** Learns which sources are public (ADR 0033); one per process, so that it is asked once. */
+  sources?: SourceLabels | undefined;
 }
 
 /** Tools and prompts are exposed as "<server>__<name>"; server names cannot contain "_". */
@@ -95,6 +98,7 @@ export async function runGateway({
   ready: listening,
   redactor,
   eras = 'legacy',
+  sources: sourceLabels,
 }: GatewayOptions): Promise<void> {
   const exposes = (kind: ContentKind) => servers.some((s) => s.policy.content(kind).exposed);
   const capabilities: ServerCapabilities = { tools: { listChanged: true }, logging: {} };
@@ -110,6 +114,7 @@ export async function runGateway({
   /** Seals the state of the questions mcp-moat asks as `input_required` results. */
   const seal = new ApprovalSeal();
   const declared = new DeclaredArguments(log);
+  const sources = sourceLabels ?? new SourceLabels();
   // Set by the first request of a 2026-07-28 client. That revision has no push channel: what
   // servers send on their own (log messages, questions) cannot be passed on.
   let modern = false;
@@ -326,7 +331,7 @@ export async function runGateway({
       return `${reason}; ${why}`;
     }
     return inputRequired({
-      inputRequests: { [APPROVAL_KEY]: approvalRequest(admission.question) },
+      inputRequests: { [APPROVAL_KEY]: approvalRequest(admission.question, admission.remember) },
       requestState: seal.mint({
         operation: operation.name,
         args: digestOf(operation.args ?? {}),
@@ -434,7 +439,7 @@ export async function runGateway({
     const args = request.params.arguments ?? {};
     const operation = {
       name: request.params.name,
-      labels: entry.policy.labelsOf(name),
+      labels: await sources.labels(entry.policy, name, args, declared.declaredOf(entry.name, name)),
       server: entry.name,
       args,
       destination: declared.destination(entry.name, name, args, entry.policy),

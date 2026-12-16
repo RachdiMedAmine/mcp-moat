@@ -1,0 +1,47 @@
+---
+title: Public sources
+description: Reading a public GitHub repository is not reading private data.
+---
+
+The GitHub server reads public and private repositories with the same tools, so its pack labels
+every read as untrusted and private. An open-source maintainer who reads an issue and answers it
+has read nothing private, yet would be asked every time. `from` tells mcp-moat where a call reads
+from, so that a read from a public repository can count as untrusted only.
+
+```yaml
+get_file_contents:
+  labels: [untrusted, private]
+  from: { args: [owner/repo], public: github }
+
+search_code:
+  labels: [untrusted, private]
+  from: { search: query, public: github }
+```
+
+The GitHub pack has this on the 27 reads whose result is public when the repository is.
+
+## How mcp-moat finds out
+
+`public: github` asks GitHub's API about the repository **without a token**, so it learns what a
+stranger can see. When every repository a call reads is public, the call is not private.
+`untrusted` stays: anyone can write in a public repository.
+
+Each repository is asked about once per mcp-moat process. If GitHub does not answer, the read
+keeps both labels, and mcp-moat asks again a minute later. This is the only request mcp-moat makes
+itself; it sends GitHub the repository's name, which the GitHub server is about to send anyway.
+
+## `args` and `search`
+
+`args` names the arguments that hold the repository, as for [destinations](/docs/destinations).
+
+`search` names an argument holding a GitHub search query. Its `repo:` qualifiers are its sources. A
+query without `repo:`, or with `OR`, `NOT`, brackets, `org:` or `user:`, could reach other
+repositories, so it keeps both labels.
+
+Anything unclear keeps both labels: an argument the tool does not declare, a name that is not one
+plain `owner/name`.
+
+<Callout type="info" title="Private repositories are not trusted as sources">
+  A private repository can hold text strangers wrote: a private copy of a public project, vendored
+  code, copied issues. Trust a private repository as a destination instead, with `init --trust`.
+</Callout>

@@ -73,6 +73,7 @@ A rule is `allow`, `deny`, or a set of conditions:
 | `labels` | `untrusted`, `private`, `egress`                              |
 | `args`   | What the arguments may be                                     |
 | `to`     | Where calls send data. See [destinations](/docs/destinations) |
+| `from`   | Where calls read from. See [public sources](/docs/sources)    |
 
 Denied tools are removed from the list the client sees, and calls to them are refused with a message
 the model can read.

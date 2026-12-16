@@ -27,8 +27,11 @@ export interface PackRow {
 
 const NAMES: [string, string][] = [
   ['github', 'GitHub'],
+  ['github-remember', 'GitHub, once per destination'],
   ['github-own-repository', 'GitHub, own repository trusted'],
+  ['github-public-repository', 'GitHub, public repository'],
   ['notion', 'Notion'],
+  ['notion-remember', 'Notion, once per destination'],
   ['playwright', 'Playwright'],
   ['filesystem-writes', 'Files, writes allowed'],
 ];

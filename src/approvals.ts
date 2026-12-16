@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { digestOf } from './audit.js';
 import { canonical } from './canonical.js';
-import { allows, approvalForm } from './question.js';
+import { answerOf, approvalForm, type Answer } from './question.js';
 import { isRecord } from './refusals.js';
 
 /**
@@ -117,16 +117,16 @@ export function carriesApproval(params: Record<string, unknown>): boolean {
 }
 
 /** The user's answer to mcp-moat's question, from a retried request's `inputResponses`. */
-export function approvalAnswer(inputResponses: unknown): 'accept' | 'decline' {
+export function approvalAnswer(inputResponses: unknown): Answer {
   const answer = isRecord(inputResponses) ? inputResponses[APPROVAL_KEY] : undefined;
-  return allows(answer) ? 'accept' : 'decline';
+  return answerOf(answer);
 }
 
 /** The question mcp-moat embeds in an `input_required` result. */
-export function approvalRequest(question: string) {
+export function approvalRequest(question: string, remember = false) {
   return {
     method: 'elicitation/create' as const,
-    params: { mode: 'form' as const, ...approvalForm(question) },
+    params: { mode: 'form' as const, ...approvalForm(question, remember) },
   };
 }
 

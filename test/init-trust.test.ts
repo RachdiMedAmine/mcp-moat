@@ -4,12 +4,10 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseConfig } from '../src/config.js';
 import { compileDestinations, type DestinationRule } from '../src/destinations.js';
-import {
-  renderConfig,
-  runInitCommand,
-  trustRepositories,
-  type VisibilityCheck,
-} from '../src/init-command.js';
+import { renderConfig, runInitCommand, trustRepositories } from '../src/init-command.js';
+import type { Visibility } from '../src/sources.js';
+
+type VisibilityCheck = (repository: string) => Promise<Visibility>;
 
 let dir: string;
 beforeAll(async () => {
@@ -35,9 +33,8 @@ async function init(trust: string[], visibility: VisibilityCheck, packs = ['gith
     return true;
   });
   const code = await runInitCommand(
-    { configPath, packs, folder: undefined, trust },
-    undefined,
-    visibility,
+    { configPath, packs, folder: undefined, trust, write: false },
+    { image: undefined, visibility, ask: undefined, origin: () => Promise.resolve(undefined) },
   );
   vi.restoreAllMocks();
   const written = await readFile(configPath, 'utf8').catch(() => undefined);
@@ -48,7 +45,7 @@ const notPublic: VisibilityCheck = () => Promise.resolve('not public');
 
 describe('init --trust', () => {
   it('trusts the repository on every rule whose destination is a repository', async () => {
-    const yaml = await renderConfig(['github'], undefined, false, ['me/notes', 'me/plans']);
+    const yaml = await renderConfig(['github'], undefined, { trust: ['me/notes', 'me/plans'] });
     const server = parseConfig(yaml).servers.github;
     if (server === undefined) throw new Error('no github server');
     const rules: DestinationRule[] = Object.values(server.tools).flatMap((rule) =>
@@ -75,7 +72,7 @@ describe('init --trust', () => {
 
   it('writes the config when GitHub does not show the repository to the public', async () => {
     const asked: string[] = [];
-    const { code, stdout, written } = await init(['me/notes'], (repository) => {
+    const { code, stdout, written } = await init(['me/notes'], (repository: string) => {
       asked.push(repository);
       return Promise.resolve('not public');
     });
@@ -87,7 +84,7 @@ describe('init --trust', () => {
   });
 
   it('refuses a public repository and writes nothing', async () => {
-    const { code, stderr, written } = await init(['me/site', 'me/notes'], (repository) =>
+    const { code, stderr, written } = await init(['me/site', 'me/notes'], (repository: string) =>
       Promise.resolve(repository === 'me/site' ? 'public' : 'not public'),
     );
     expect(code).toBe(2);
@@ -96,11 +93,9 @@ describe('init --trust', () => {
   });
 
   it('refuses when it cannot tell whether the repository is public', async () => {
-    const { code, stderr, written } = await init(['me/notes'], () =>
-      Promise.reject(new Error('GitHub answered 403')),
-    );
+    const { code, stderr, written } = await init(['me/notes'], () => Promise.resolve('unknown'));
     expect(code).toBe(2);
-    expect(stderr).toMatch(/cannot tell whether me\/notes is public: GitHub answered 403/);
+    expect(stderr).toMatch(/cannot tell whether me\/notes is public: GitHub did not answer/);
     expect(written).toBe(undefined);
   });
 
@@ -118,5 +113,89 @@ describe('init --trust', () => {
   it('is only for the github pack', async () => {
     const { code, stderr } = await init(['me/notes'], notPublic, ['notion']);
     expect([code, stderr]).toEqual([2, expect.stringMatching(/--trust is for the github pack/)]);
+  });
+});
+
+describe('init at a terminal', () => {
+  async function run(
+    options: Partial<{ packs: string[]; folder: string; trust: string[]; write: boolean }>,
+    answers: boolean[] | undefined,
+    origin: string | undefined,
+    visibility: Visibility = 'not public',
+    image?: string,
+  ) {
+    const configPath = path.join(dir, `${String(Math.random()).slice(2)}.yaml`);
+    const asked: string[] = [];
+    let stdout = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      stdout += String(chunk);
+      return true;
+    });
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const code = await runInitCommand(
+      { configPath, packs: ['github'], folder: undefined, trust: [], write: false, ...options },
+      {
+        image,
+        visibility: () => Promise.resolve(visibility),
+        origin: () => Promise.resolve(origin),
+        ask:
+          answers === undefined
+            ? undefined
+            : (question) => {
+                asked.push(question);
+                return Promise.resolve(answers.shift() ?? false);
+              },
+      },
+    );
+    vi.restoreAllMocks();
+    const written = await readFile(configPath, 'utf8').catch(() => '');
+    return { code, asked, stdout, written };
+  }
+
+  it("offers to trust the folder's repository when it is not public", async () => {
+    const yes = await run({}, [true], 'me/app');
+    expect(yes.asked).toEqual([expect.stringMatching(/repository is me\/app.*\[Y\/n\]/s)]);
+    expect(yes.written).toContain('trusted: ["me/app"]');
+    const no = await run({}, [false], 'me/app');
+    expect(no.written).not.toContain('trusted: ["');
+  });
+
+  it('asks nothing about a public repository, or without a terminal', async () => {
+    expect((await run({}, [true], 'me/site', 'public')).asked).toEqual([]);
+    expect((await run({}, [true], 'me/app', 'unknown')).asked).toEqual([]);
+    const away = await run({}, undefined, 'me/app');
+    expect(away.written).not.toContain('trusted: ["');
+    expect(away.stdout).toMatch(/mcp-moat init .*--trust me\/app github/);
+  });
+
+  it('offers to let the agent write in the folder', async () => {
+    const yes = await run({ packs: ['filesystem'], folder: dir }, [true], undefined);
+    expect(yes.asked).toEqual([expect.stringMatching(/Let the agent write in .*\[Y\/n\]/s)]);
+    const pattern = JSON.stringify(`${dir.replaceAll('\\', '/')}/**`);
+    expect(yes.written).toContain(`write_file: { args: { path: ${pattern} } }`);
+    expect(yes.written).toContain(
+      `move_file: { args: { source: ${pattern}, destination: ${pattern} } }`,
+    );
+    const no = await run({ packs: ['filesystem'], folder: dir }, [false], undefined);
+    expect(no.written).toContain('write_file: deny');
+  });
+
+  it('writes with --write without asking, and mounts the folder writable in Docker', async () => {
+    const flag = await run({ packs: ['filesystem'], folder: dir, write: true }, [], undefined);
+    expect(flag.asked).toEqual([]);
+    expect(flag.written).not.toContain('write_file: deny');
+    const docker = await run(
+      { packs: ['filesystem'], folder: dir, write: true },
+      undefined,
+      undefined,
+      'not public',
+      'ghcr.io/x/mcp-moat:beta',
+    );
+    expect(docker.stdout).toContain(JSON.stringify(`<project folder>:${dir}`));
+    expect(docker.stdout).not.toContain(JSON.stringify(`<project folder>:${dir}:ro`));
+  });
+
+  it('refuses --write without the filesystem pack', async () => {
+    expect((await run({ write: true }, undefined, undefined)).code).toBe(2);
   });
 });

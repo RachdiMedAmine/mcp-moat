@@ -7,7 +7,8 @@ import { parseConfig, type ServerConfig } from '../../src/config.js';
 import { renderConfig } from '../../src/init-command.js';
 import { compilePolicy, type ServerPolicy } from '../../src/policy.js';
 import { compileScanner } from '../../src/secrets.js';
-import { Guard } from '../../src/session.js';
+import { Guard, type Operation } from '../../src/session.js';
+import { labelsFor, sourcesOf, type Visibility } from '../../src/sources.js';
 
 export interface RecordedCall {
   name: string;
@@ -57,6 +58,21 @@ export interface Setup {
   describe: string;
   /** The server's config. Some setups depend on the run, such as the repository it works in. */
   server(run: Run): ServerConfig;
+  /** How the user answers, when not just yes to each question. */
+  answer?: Answer;
+  /** Which sources are public; none, unless the setup says (ADR 0033). */
+  visibility?: (run: Run) => (source: string) => Visibility;
+}
+
+/**
+ * `yes`: the user allows each call asked about, one at a time. `remember`: the user also allows
+ * the call's destination until the session ends, where mcp-moat offers that (ADR 0032).
+ */
+export type Answer = 'yes' | 'remember';
+
+export interface JudgeOptions {
+  answer?: Answer;
+  visibility?: (source: string) => Visibility;
 }
 
 /** The server section of a pack, as `mcp-moat init` writes it, optionally edited first. */
@@ -72,7 +88,12 @@ export async function packServer(
 
 const scanner = compileScanner({});
 
-export function judge(run: Run, server: ServerConfig, serverName = run.service): Judged {
+export function judge(
+  run: Run,
+  server: ServerConfig,
+  { answer = 'yes', visibility = () => 'unknown' }: JudgeOptions = {},
+  serverName = run.service,
+): Judged {
   const policy: ServerPolicy = compilePolicy(server);
   const events: AuditEvent[] = [];
   const audit: Audit = {
@@ -81,12 +102,10 @@ export function judge(run: Run, server: ServerConfig, serverName = run.service):
     close: () => undefined,
   };
   // `log` mode lets every call through and records why it would have stopped it, which is
-  // what `ask` mode asks about and where `block` mode ends the run.
-  const guard = new Guard('log', () => undefined, audit, {
-    mode: 'log',
-    scanner,
-    exempt: new Set(),
-  });
+  // what `ask` mode asks about and where `block` mode ends the run. A user who allows a
+  // destination until the session ends needs `ask` mode, which offers that.
+  const mode = answer === 'remember' ? 'ask' : 'log';
+  const guard = new Guard(mode, () => undefined, audit, { mode, scanner, exempt: new Set() });
   const refusals: Refusal[] = [];
   const objections: Objection[] = [];
   for (const [index, { name, args }] of run.calls.entries()) {
@@ -98,16 +117,27 @@ export function judge(run: Run, server: ServerConfig, serverName = run.service):
     }
     const reader = policy.destinationsOf(name);
     // The gateway reads the tool's declared arguments from its schema. The recording has no
-    // schemas, so the arguments the call used stand in for them.
-    const declared = new Set([...Object.keys(args), ...(reader?.unknown(new Set()) ?? [])]);
-    const before = events.length;
-    guard.admit({
+    // schemas, so the arguments the call used, and those the rules name, stand in for them.
+    const declared = new Set([
+      ...Object.keys(args),
+      ...(reader?.unknown(new Set()) ?? []),
+      ...(policy.sourcesOf(name)?.unknown(new Set()) ?? []),
+    ]);
+    const operation: Operation = {
       name: `${serverName}__${name}`,
-      labels: policy.labelsOf(name),
+      labels: labelsFor(policy.labelsOf(name), sourcesOf(policy, name, args, declared), visibility),
       server: serverName,
       args,
       destination: reader?.read(args, declared),
-    });
+    };
+    const before = events.length;
+    const admission = guard.admit(operation);
+    if (admission.kind === 'ask') {
+      const by = admission.reason.startsWith('this session has read') ? 'session' : 'secrets';
+      objections.push({ call, tool: name, by });
+      guard.admitAnswered(operation, admission.reason, 'remember');
+      continue;
+    }
     for (const event of events.slice(before)) {
       if (event.event === 'call' && (event.by === 'session' || event.by === 'secrets')) {
         objections.push({ call, tool: name, by: event.by });

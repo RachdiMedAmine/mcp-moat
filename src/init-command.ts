@@ -2,7 +2,9 @@ import { execFile } from 'node:child_process';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createInterface } from 'node:readline/promises';
 import { parseConfig } from './config.js';
+import { githubVisibility, type Visibility } from './sources.js';
 
 export interface InitOptions {
   /** The config file to write. */
@@ -12,28 +14,32 @@ export interface InitOptions {
   folder: string | undefined;
   /** GitHub repositories whose writes need no question (github pack). */
   trust: string[];
+  /** Whether the agent may write in the folder (filesystem pack). */
+  write: boolean;
 }
 
-/**
- * Whether anyone can read a repository on github.com. Throws when it cannot tell.
- */
-export type VisibilityCheck = (repository: string) => Promise<'public' | 'not public'>;
+/** What init needs from outside, replaced in tests. */
+export interface InitDeps {
+  /** Set inside mcp-moat's Docker image. */
+  image?: string | undefined;
+  visibility?: (repository: string) => Promise<Visibility>;
+  /** Puts a yes-or-no question to the person running init; absent when no one can answer. */
+  ask?: ((question: string) => Promise<boolean>) | undefined;
+  /** The GitHub repository of the current folder, if it has one. */
+  origin?: () => Promise<string | undefined>;
+}
 
-/**
- * Asks GitHub without a token, so the answer is what a stranger sees: 200 for a public
- * repository, 404 for one that is private, internal or not there.
- */
-export const githubVisibility: VisibilityCheck = async (repository) => {
-  const response = await fetch(`https://api.github.com/repos/${repository}`, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': 'mcp-moat' },
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (response.status === 200) return 'public';
-  if (response.status === 404) return 'not public';
-  if (response.status === 301) throw new Error('it was renamed; give its current name');
-  throw new Error(`GitHub answered ${String(response.status)}`);
+/** The filesystem pack's write tools, and the arguments that name a path. */
+export const FILESYSTEM_WRITES: Record<string, string[]> = {
+  write_file: ['path'],
+  append_file: ['path'],
+  edit_file: ['path'],
+  create_directory: ['path'],
+  move_file: ['source', 'destination'],
+  copy_file: ['source', 'destination'],
 };
+// Characters a path rule reads as a pattern.
+const GLOB = /[*?[\]{}()!+@]/;
 
 // One repository by its full name. No pattern: "me/*" covers public repositories too.
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/(?!\.\.?$)[A-Za-z0-9._-]+$/;
@@ -76,22 +82,35 @@ export async function packNames(): Promise<string[]> {
 }
 
 /** A config made of the named packs, with their comments. */
+export interface RenderOptions {
+  /** Commands for the servers installed in mcp-moat's Docker image. */
+  inImage?: boolean;
+  /** GitHub repositories to trust as destinations. */
+  trust?: string[];
+  /** Whether the agent may write in the folder. */
+  write?: boolean;
+}
+
 export async function renderConfig(
   packs: string[],
   folder: string | undefined,
-  inImage = false,
-  trusted: string[] = [],
+  { inImage = false, trust = [], write = false }: RenderOptions = {},
 ): Promise<string> {
   const sections = await Promise.all(
     packs.map(async (name) => {
       const pack = await readFile(path.join(PACKS, `${name}.yaml`), 'utf8');
-      const source = name === 'github' ? trustRepositories(pack, trusted) : pack;
+      const source =
+        name === 'github'
+          ? trustRepositories(pack, trust)
+          : name === 'filesystem' && write && folder !== undefined
+            ? allowWritesIn(pack, folder)
+            : pack;
       const command = inImage ? IMAGE_COMMANDS[name] : undefined;
       return (
         (command === undefined ? source : source.replace(COMMAND, `  command: ${command}\n`))
           // Quoted as JSON, which YAML reads as it is, whatever the path holds. A function, so
           // that "$&" in a path is not taken for a replacement pattern.
-          .replace(FOLDER, () => JSON.stringify((folder ?? FOLDER).replaceAll('\\', '/')))
+          .replace(FOLDER, () => JSON.stringify(posix(folder ?? FOLDER)))
           .trimEnd()
           .split(/\r?\n/)
           .map((line) => (line === '' ? line : `  ${line}`))
@@ -100,6 +119,27 @@ export async function renderConfig(
     }),
   );
   return `${HEADER}${sections.join('\n\n')}\n`;
+}
+
+const posix = (folder: string) => folder.replaceAll('\\', '/');
+
+/**
+ * The filesystem pack with its write tools allowed in the folder, by a path rule. Protected
+ * places in it, such as .git and CLAUDE.md, stay refused (ADR 0026).
+ */
+export function allowWritesIn(pack: string, folder: string): string {
+  if (GLOB.test(folder))
+    throw new Error(`${folder} holds characters a path rule reads as a pattern`);
+  const pattern = JSON.stringify(`${posix(folder).replace(/\/$/, '')}/**`);
+  let written = pack;
+  for (const [tool, args] of Object.entries(FILESYSTEM_WRITES)) {
+    const rule = `{ args: { ${args.map((arg) => `${arg}: ${pattern}`).join(', ')} } }`;
+    const line = new RegExp(`^(\\s+${tool}): deny$`, 'm');
+    if (!line.test(written)) throw new Error(`the filesystem pack no longer denies ${tool}`);
+    written = written.replace(line, (_, name: string) => `${name}: ${rule}`);
+  }
+  const first = written.indexOf('    write_file:');
+  return `${written.slice(0, first)}    # Allowed by init in the folder; places that run code in it stay refused.\n${written.slice(first)}`;
 }
 
 /**
@@ -128,8 +168,12 @@ export function trustRepositories(pack: string, repositories: string[]): string 
 /** `mcp-moat init`: writes a config from policy packs. Returns the exit code. */
 export async function runInitCommand(
   options: InitOptions,
-  image = process.env.MCP_MOAT_IMAGE,
-  visibilityOf: VisibilityCheck = githubVisibility,
+  {
+    image = process.env.MCP_MOAT_IMAGE,
+    visibility = githubVisibility,
+    ask = terminalQuestion(),
+    origin = originRepository,
+  }: InitDeps = {},
 ): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(`mcp-moat: ${message}\n`);
@@ -155,6 +199,12 @@ export async function runInitCommand(
   }
   const folder = options.folder === undefined ? undefined : path.resolve(options.folder);
   if (folder !== undefined && !(await isFolder(folder))) return fail(`${folder} is not a folder`);
+  if (options.write && folder === undefined) return fail('--write is for the filesystem pack');
+  if (options.write && folder !== undefined && GLOB.test(folder)) {
+    return fail(
+      `${folder} holds characters a path rule reads as a pattern; write the rule by hand`,
+    );
+  }
 
   const trust = [...new Set(options.trust)];
   if (trust.length > 0 && !packs.includes('github')) return fail('--trust is for the github pack');
@@ -166,24 +216,45 @@ export async function runInitCommand(
     );
   }
   for (const repository of trust) {
-    let visibility;
-    try {
-      visibility = await visibilityOf(repository);
-    } catch (error) {
-      return fail(`cannot tell whether ${repository} is public: ${(error as Error).message}`);
+    const found = await visibility(repository);
+    if (found === 'unknown') {
+      return fail(
+        `cannot tell whether ${repository} is public: GitHub did not answer, or the repository was renamed`,
+      );
     }
-    if (visibility === 'public') {
+    if (found === 'public') {
       return fail(
         `${repository} is public, so anyone can read what is written to it. Trusting it would let ` +
           'an agent publish private data there, as in the published GitHub attack',
       );
     }
   }
-  // Only a suggestion, so it needs no network: whether it is private is for the user to say.
-  const suggested =
-    packs.includes('github') && trust.length === 0 ? await originRepository() : undefined;
 
-  const source = await renderConfig(packs, folder, image !== undefined, trust);
+  // Questions for the person running init, at a terminal (ADR 0031).
+  let suggested: string | undefined;
+  if (packs.includes('github') && trust.length === 0) {
+    const repository = await origin();
+    if (repository !== undefined && ask !== undefined) {
+      if ((await visibility(repository)) === 'not public') {
+        const yes = await ask(
+          `This folder's repository is ${repository}, and GitHub shows no public repository by ` +
+            'that name. Trust it, so that writes to it need no question? [Y/n] ',
+        );
+        if (yes) trust.push(repository);
+      }
+    } else {
+      suggested = repository;
+    }
+  }
+  let write = options.write;
+  if (folder !== undefined && !write && ask !== undefined && !GLOB.test(folder)) {
+    write = await ask(
+      `Let the agent write in ${folder}? Places in it that can run code, such as .git and ` +
+        'CLAUDE.md, stay refused. [Y/n] ',
+    );
+  }
+
+  const source = await renderConfig(packs, folder, { inImage: image !== undefined, trust, write });
   const configPath = path.resolve(options.configPath);
   try {
     // wx: a config holds decisions someone made, so an existing one is never overwritten.
@@ -193,7 +264,7 @@ export async function runInitCommand(
       ? fail(`${configPath} already exists; choose another name with --config`)
       : fail(`cannot write ${configPath}: ${(error as Error).message}`);
   }
-  process.stdout.write(nextSteps(source, configPath, folder, image));
+  process.stdout.write(nextSteps(source, configPath, folder, image, write));
   process.stdout.write(
     trustNote(
       trust,
@@ -203,6 +274,23 @@ export async function runInitCommand(
     ),
   );
   return 0;
+}
+
+/** A yes-or-no question at the terminal, or undefined when init is not run at one. */
+function terminalQuestion(): ((question: string) => Promise<boolean>) | undefined {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
+  return async (question) => {
+    const terminal = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      for (;;) {
+        const answer = (await terminal.question(question)).trim().toLowerCase();
+        if (['', 'y', 'yes'].includes(answer)) return true;
+        if (['n', 'no'].includes(answer)) return false;
+      }
+    } finally {
+      terminal.close();
+    }
+  };
 }
 
 function trustNote(
@@ -263,10 +351,11 @@ function nextSteps(
   configPath: string,
   folder: string | undefined,
   image: string | undefined,
+  write: boolean,
 ): string {
   const variables = Object.values(parseConfig(source).servers).flatMap((server) => server.env);
   const moat = image
-    ? { command: 'docker', args: dockerArguments(image, configPath, folder, variables) }
+    ? { command: 'docker', args: dockerArguments(image, configPath, folder, variables, write) }
     : { command: 'mcp-moat', args: ['--config', configPath] };
   return [
     `Wrote ${configPath}. Read it before you use it: it says what each tool may do.`,
@@ -298,6 +387,7 @@ function dockerArguments(
   configPath: string,
   folder: string | undefined,
   variables: string[],
+  write = false,
 ): string[] {
   const config = path.basename(configPath);
   return [
@@ -307,7 +397,7 @@ function dockerArguments(
     ...(variables.length === 0 ? ['--network', 'none'] : []),
     ...['-v', `<config folder>:${path.dirname(configPath)}`],
     ...['-v', `<config folder>/${config}:${configPath}:ro`],
-    ...(folder === undefined ? [] : ['-v', `<project folder>:${folder}:ro`]),
+    ...(folder === undefined ? [] : ['-v', `<project folder>:${folder}${write ? '' : ':ro'}`]),
     ...variables.flatMap((variable) => ['-e', variable]),
     image,
     ...['--config', configPath],

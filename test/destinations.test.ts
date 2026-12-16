@@ -78,12 +78,69 @@ describe('trusted destinations', () => {
   });
 });
 
+describe('one place per destination', () => {
+  const rule = { args: ['to', 'cc'] };
+  it('is the same string for the same destinations, in any order', () => {
+    const one = read(rule, { to: 'a@x.example', cc: 'b@x.example' }).place;
+    expect(one).toBe('["a@x.example","b@x.example"]');
+    expect(read(rule, { to: 'b@x.example', cc: 'a@x.example' }).place).toBe(one);
+    expect(read(rule, { to: 'a@x.example' }).place).not.toBe(one);
+  });
+
+  it('is left out when any destination is unclear or undeclared', () => {
+    expect(read(rule, { to: 'a@x.example', cc: ['b@x.example', 7] }).place).toBe(undefined);
+    expect(read(rule, { to: { address: 'a@x.example' } }).place).toBe(undefined);
+    expect(read(rule, { to: 'a@x.example', bcc: 'c@x.example' }, ['to', 'cc']).place).toBe(
+      undefined,
+    );
+    expect(read(rule, {}).place).toBe(undefined);
+  });
+});
+
+describe('fields of one object as alternatives', () => {
+  const rule = { args: ['parent.page_id', 'parent.database_id'], trusted: ['p1', 'd1'] };
+  it('reads whichever field the object holds', () => {
+    expect(read(rule, { parent: { page_id: 'p1' } })).toEqual({
+      entries: [{ arg: 'parent.page_id', value: 'p1', clear: true }],
+      safe: 'trusted',
+      place: '["p1"]',
+    });
+    expect(read(rule, { parent: { type: 'database_id', database_id: 'd2' } })).toEqual({
+      entries: [{ arg: 'parent.database_id', value: 'd2', clear: true }],
+      place: '["d2"]',
+    });
+    expect(read(rule, { parent: { page_id: 'p1', database_id: 'd9' } }).safe).toBe(undefined);
+  });
+
+  it('is unclear when the object holds anything else', () => {
+    for (const parent of [
+      { page_id: 'p1', data_source_id: 'public' },
+      { type: 'workspace', workspace: true },
+      { type: 'data_source_id', page_id: 'p1' },
+      { page_id: 'p1', type: 'page_id', extra: 'x' },
+      {},
+      'p1',
+      [{ page_id: 'p1' }],
+    ]) {
+      const found = read(rule, { parent });
+      expect(found.safe, JSON.stringify(parent)).toBe(undefined);
+      expect(found.place, JSON.stringify(parent)).toBe(undefined);
+      expect(found.entries.some((entry) => !entry.clear)).toBe(true);
+    }
+  });
+
+  it('is no destination when the object is not given', () => {
+    expect(read(rule, { title: 'x' }).entries).toEqual([]);
+  });
+});
+
 describe('reading destinations', () => {
   it('joins arguments that name one destination together', () => {
     const rule = { args: ['owner/repo'], trusted: ['myorg/*', 'myorg/**'] };
     expect(read(rule, { owner: 'myorg', repo: 'docs' })).toEqual({
       entries: [{ arg: 'owner/repo', value: 'myorg/docs', clear: true }],
       safe: 'trusted',
+      place: '["myorg/docs"]',
     });
     for (const args of [
       { owner: 'myorg' },

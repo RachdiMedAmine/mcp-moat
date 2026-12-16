@@ -5,6 +5,7 @@ import type { ContentRule, Label, PinMode, ServerConfig } from './config.js';
 import { compileDestinations, type DestinationReader } from './destinations.js';
 import { protectedPlace, soundsLikeWrite } from './protected.js';
 import { realPath } from './real-path.js';
+import { compileSources, type SourceReader } from './sources.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
 
@@ -18,6 +19,8 @@ export interface ServerPolicy {
   labelsOf(tool: string): ReadonlySet<Label>;
   /** How to read where the tool's calls send data, if the config says. */
   destinationsOf(tool: string): DestinationReader | undefined;
+  /** How to read where the tool's calls read from, if the config says (ADR 0033). */
+  sourcesOf(tool: string): SourceReader | undefined;
   /** Whether resources or prompts are offered at all, and the labels a read counts as. */
   content(kind: ContentKind): { exposed: boolean; labels: ReadonlySet<Label> };
   allowsSampling: boolean;
@@ -36,8 +39,12 @@ const OUTSIDE = 'is outside what the policy allows';
 export function compilePolicy(server: ServerConfig): ServerPolicy {
   const argMatchers = new Map<string, Map<string, Matcher>>();
   const destinations = new Map<string, DestinationReader>();
+  const sources = new Map<string, SourceReader>();
   for (const [tool, rule] of Object.entries(server.tools)) {
     if (typeof rule === 'object' && rule.to) destinations.set(tool, compileDestinations(rule.to));
+    if (typeof rule === 'object' && rule.from) {
+      sources.set(tool, compileSources(rule.from));
+    }
     if (typeof rule === 'object' && rule.args) {
       const writes = rule.writes ?? soundsLikeWrite(tool);
       const matchers = new Map<string, Matcher>();
@@ -70,6 +77,7 @@ export function compilePolicy(server: ServerConfig): ServerPolicy {
     exposesTool,
     labelsOf: (tool) => new Set([...server.labels, ...toolLabels(tool)]),
     destinationsOf: (tool) => destinations.get(tool),
+    sourcesOf: (tool) => sources.get(tool),
     content: (kind) => content[kind],
     allowsSampling: server.sampling === 'allow',
     untrustedDescriptions: server.descriptions === 'untrusted',

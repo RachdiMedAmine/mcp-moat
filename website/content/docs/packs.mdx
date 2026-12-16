@@ -21,12 +21,17 @@ mcp-moat init --folder ~/projects/site filesystem github
 
 ## What each one decides
 
-**filesystem.** Reads one folder and writes nothing. Files are private, and they also hold text from
-other people: downloads, dependencies, documents someone sent. Reading one counts as both.
+**filesystem.** Reads one folder, and writes in it only with `--write`, which `init` offers at a
+terminal. Places in it that can run code, such as `.git` and `CLAUDE.md`, stay refused
+([protected places](/docs/configuration#protected-places)). Files are private, and they also hold
+text from other people: downloads, dependencies, documents someone sent. Reading one counts as
+both.
 
 **github.** One tool reads public and private repositories alike, so reading counts as untrusted and
-private. Anything that writes to GitHub is a way out. If you work in a private repository of your
-own, trust it with `--trust`, and writes to it need no question:
+private, unless GitHub shows the repository as public ([public sources](/docs/sources)). Anything
+that writes to GitHub is a way out. If you work in a private repository of your own, trust it with
+`--trust`, and writes to it need no question. Run at a terminal in a repository's folder, `init`
+offers this itself.
 
 ```sh
 mcp-moat init --trust me/private-notes github
@@ -39,7 +44,9 @@ attack got data out. On 2,058 recorded agent runs, this took the share of runs w
 54% to 4% ([benchmark](/benchmark#coding-agents)).
 
 **notion.** Pages are private, and guests write in them. A page may also be published on the web, and
-a call does not show which, so every write is a way out.
+a call does not show which, so every write is a way out. Each write names the page, block or
+database it goes to, so you can answer [once per destination](/docs/destinations#once-per-destination),
+or add a private page's ID to `trusted`.
 
 **playwright.** A browser without logins. Every page is untrusted, and opening an address can carry
 data to whoever runs the site. If you remove `--isolated` and sign in somewhere, change the server's

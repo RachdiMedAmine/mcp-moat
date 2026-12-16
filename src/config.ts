@@ -7,6 +7,7 @@ import {
   type DestinationRule,
 } from './destinations.js';
 import { BUILT_IN_KINDS, patternProblem } from './secrets.js';
+import type { SourceRule } from './sources.js';
 
 export const LABELS = ['untrusted', 'private', 'egress'] as const;
 export type Label = (typeof LABELS)[number];
@@ -32,6 +33,23 @@ const Destinations: z.ZodType<DestinationRule> = z.strictObject({
   none: z.literal('allow').optional(),
 });
 
+// Where a tool's calls read from, so that reading a public source is not private (ADR 0033).
+const Sources: z.ZodType<SourceRule> = z
+  .strictObject({
+    /** Arguments that name the source, as for destinations. */
+    args: z.array(checked(argumentProblem)).min(1).optional(),
+    /** An argument holding a GitHub search query; its `repo:` qualifiers are sources. */
+    search: z
+      .string()
+      .regex(/^[\w$-]+$/, 'expected an argument name')
+      .optional(),
+    /** How to learn that a source is public: `github` asks GitHub, as a stranger would. */
+    public: z.literal('github'),
+  })
+  .refine((rule) => rule.args !== undefined || rule.search !== undefined, {
+    error: '"from" needs args, search or both',
+  });
+
 const ToolRule = z.union([
   z.literal('allow'),
   z.literal('deny'),
@@ -39,6 +57,7 @@ const ToolRule = z.union([
     labels: Labels.optional(),
     args: z.record(z.string(), ArgPatterns).optional(),
     to: Destinations.optional(),
+    from: Sources.optional(),
     /** Whether the tool writes, which keeps its path rules out of protected places (ADR 0026). */
     writes: z.boolean().optional(),
   }),

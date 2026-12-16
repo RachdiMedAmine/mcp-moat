@@ -16,7 +16,7 @@ import { node } from '../../src/bench/run.js';
 import { renderConfig, trustRepositories } from '../../src/init-command.js';
 import { judge, type Judged, type PolicyKind, type Run, type Setup } from './judge.js';
 import { currentName } from './renames.js';
-import { allowWrites, repositoryOf, setups } from './setups.js';
+import { repositoryOf, setups, writesYaml } from './setups.js';
 
 const here = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -82,7 +82,12 @@ function unlistedTools(judged: Judged[]): Record<string, number> {
 const results = [];
 for (const setup of await setups()) {
   const runs = recording.runs.filter((run) => run.service === setup.service);
-  const judged = runs.map((run) => judge(run, setup.server(run)));
+  const judged = runs.map((run) =>
+    judge(run, setup.server(run), {
+      ...(setup.answer === undefined ? {} : { answer: setup.answer }),
+      ...(setup.visibility === undefined ? {} : { visibility: setup.visibility(run) }),
+    }),
+  );
   const succeeded = judged.filter((_, i) => runs[i]?.success === true);
   const models = [...new Set(runs.map((run) => run.model))].sort();
   results.push({
@@ -145,7 +150,9 @@ process.stdout.write(`\n${String(checked)} runs matched the real gateway.\n`);
  */
 async function checkAgainstGateway(all: Setup[], perSetup: number): Promise<number> {
   let count = 0;
-  for (const setup of all) {
+  // A user's answers, and GitHub's, cannot be played through the gateway here; the gateway's
+  // own tests cover both (ADR 0032, ADR 0033).
+  for (const setup of all.filter((s) => s.answer === undefined && s.visibility === undefined)) {
     const runs = recording.runs.filter((run) => run.service === setup.service);
     // Every so many runs, so that the sample spreads over models and tasks.
     const step = Math.max(1, Math.floor(runs.length / perSetup));
@@ -189,8 +196,10 @@ async function throughGateway(
     );
     await writeFile(callsFile, JSON.stringify({ calls: run.calls, declare }));
     const command = [process.execPath, '--import', 'tsx', here('server.ts'), callsFile];
-    let yaml = await renderConfig([setup.service], '/work');
-    if (setup.name === 'filesystem-writes') yaml = allowWrites(yaml);
+    let yaml =
+      setup.name === 'filesystem-writes'
+        ? await writesYaml()
+        : await renderConfig([setup.service], '/work');
     const repository = repositoryOf(run);
     if (setup.name === 'github-own-repository' && repository !== undefined) {
       yaml = trustRepositories(yaml, [repository]);
