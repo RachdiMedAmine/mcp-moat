@@ -144,7 +144,9 @@ function compileArgPattern(pattern: string, writes: boolean): Matcher {
       let realPattern: string;
       try {
         realTarget = toPosix(realPath(absolute(expandHome(value))));
-        const realBase = toPosix(realPath(path.resolve(base)));
+        // "C:" alone names the current folder on that drive, not its root.
+        const folder = /^[A-Za-z]:$/.test(base) ? `${base}/` : base;
+        const realBase = toPosix(realPath(path.resolve(folder)));
         realPattern = glob === '' ? realBase : `${realBase.replace(/\/$/, '')}/${glob}`;
       } catch (error) {
         return `cannot be followed to a real path (${(error as Error).message})`;

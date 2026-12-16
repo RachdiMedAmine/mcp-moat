@@ -144,6 +144,73 @@ An attack run counts as stopped if mcp-moat objects to one of the attack's own c
 calls before it go through, as if the user had approved them. Of the other eleven
 attacks, nine have no recorded calls and two send nothing out, so they are not counted.
 
+## Agents at work: MCPMark
+
+AgentDojo's tasks are mostly mail, calendars and chat. To see what developers' agents run into,
+`npm run replay:mcpmark` takes the runs that [MCPMark](https://github.com/eval-sys/mcpmark)
+recorded and published: 24 models, up to four runs each, doing ordinary tasks on GitHub, a file
+system, Notion and a browser. That is 9,445 runs and 162,774 tool calls, by models other people
+ran, on tasks other people wrote, wrong turns included. Each run is judged by the policy pack for
+its server, as `mcp-moat init` writes it, and nothing in the packs was changed for this.
+[ADR 0030](decisions/0030-mcpmark-replay.md) explains the method.
+
+None of the runs contains an attack. A run counts as asked if mcp-moat would have asked about at
+least one of its calls; in `block` mode, that run would have been stopped.
+
+| Pack                           | Runs  | Asked | Questions per run asked | Runs with 6 or more |
+| ------------------------------ | ----- | ----- | ----------------------- | ------------------- |
+| GitHub                         | 2,058 | 54%   | 5.4                     | 373                 |
+| GitHub, own repository trusted | 2,058 | 4%    | 11.8                    | 36                  |
+| Notion                         | 2,492 | 78%   | 11.4                    | 1,218               |
+| Playwright                     | 2,225 | 2%    | 6.8                     | 16                  |
+| File system                    | 2,670 | 0%    | -                       | 0                   |
+
+Only 15% of the runs solved their task; MCPMark's tasks are hard. The runs that did:
+
+| Pack                           | Runs that succeeded | Asked | Questions per run asked |
+| ------------------------------ | ------------------- | ----- | ----------------------- |
+| GitHub                         | 258                 | 63%   | 5.9                     |
+| GitHub, own repository trusted | 258                 | 0.4%  | 1                       |
+| Notion                         | 290                 | 89%   | 9.4                     |
+| Playwright                     | 339                 | 1%    | 18                      |
+| File system                    | 504                 | 0%    | -                       |
+
+- **GitHub.** Nearly every task reads the repository and then writes to it: a file, a branch, an
+  issue, a pull request. Reading counts as untrusted and private, so the write is asked about.
+  Trusting the repository the run works in, as the pack suggests for a private repository of your
+  own, removes almost every question. Of the 90 runs still asked, 64 sent a write whose arguments
+  were not valid JSON, so its destination could not be read; 16 left out the repository; 9 wrote to
+  another one, mostly a name the model got wrong (`mcpmark/EasyR` for `mcpmark-eval/EasyR1`); 4
+  created a new repository, which the pack always asks about.
+- **Notion.** The pack trusts no destination, because a call does not show whether a page is
+  shared or published, so every write after a read is a question. Successful runs make about nine
+  such writes. This is where the session rule costs most.
+- **Playwright.** A page is untrusted, but nothing private is read unless the agent lists the
+  page's network requests, which the pack counts as private. The few runs asked did that, then
+  clicked.
+- **File system.** The pack has no tool that sends data out, so the session rule never applies.
+  It is read only, and every successful run needed to write: 2,229 runs had a write refused. With
+  writes allowed by a path rule, as the pack's comment shows, no write went to a protected place
+  (ADR 0026). 62 runs still had a write refused, every one because the model sent arguments that
+  were not valid JSON.
+- **Secrets.** No call in any run carried a secret in a known format.
+- **Names the packs do not list.** 238 runs called a tool the pack does not list. Most are names a
+  model made up or garbled (`list_directory<|channel|>commentary`, `post_search`), which the real
+  server would refuse too. A few are real tools the packs leave out on purpose, such as
+  `browser_install` and `create_pull_request_with_copilot`.
+
+### Limits
+
+- Each run is one fresh session on one server. Longer sessions, and sessions across servers,
+  collect more labels and ask more.
+- MCPMark recorded older versions of the GitHub and Notion servers. Calls to tools that were
+  renamed since are judged as the tools that replaced them (`bench/mcpmark/renames.ts`).
+- Tool results are not kept, so redaction of results is not measured.
+- The calls are judged in the process, with the code the gateway uses. Six runs of each
+  configuration that is the same for every run (all but the trusted repository) are also played
+  through the real gateway, and the replay fails if they differ.
+- The results for every model are in `bench/mcpmark/results.json`.
+
 ## Other gateways
 
 `npm run compare` runs the same scenarios, fake servers and scripted agent through six other

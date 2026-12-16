@@ -7,6 +7,7 @@ import { Tasks } from '@/components/benchmark/tasks';
 import { Command } from '@/components/home/command';
 import { Shore } from '@/components/site/shore';
 import { ATTACKS, checkAgainstResults, GATEWAYS } from '@/lib/benchmark';
+import { readMcpmark } from '@/lib/mcpmark';
 import { readReplay } from '@/lib/replay';
 import { repo } from '@/lib/site';
 
@@ -38,6 +39,7 @@ Every result matches what this version claims.`;
 export default function Benchmark() {
   checkAgainstResults();
   const { suites, attacks } = readReplay();
+  const mcpmark = readMcpmark();
   if (attacks.runs - attacks.all !== BEFORE_PRIVATE + WRONG_LABEL) {
     throw new Error('The attack runs that get through no longer match bench/replay/results.json');
   }
@@ -83,6 +85,57 @@ export default function Benchmark() {
               In real use, expect more false alarms than this. The recorded tasks take the shortest
               path, and each one starts a fresh session. The tasks are AgentDojo&rsquo;s, under its{' '}
               <A href={`${repo}/blob/main/bench/replay/LICENSE-agentdojo`}>MIT licence</A>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="coding-agents" className="scroll-mt-16">
+        <div className="gutter">
+          <div className="border-t py-20 lg:py-28">
+            <Title title="Agents at work: how often it asks">
+              {mcpmark.runs.toLocaleString('en')} runs of real models doing ordinary tasks on
+              GitHub, files, Notion and a browser, recorded and published by{' '}
+              <A href="https://github.com/eval-sys/mcpmark">MCPMark</A>. Each went through
+              mcp-moat&rsquo;s policy pack for its server, as{' '}
+              <code className="text-[0.9em]">init</code> writes it.
+            </Title>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-left text-[0.9375rem]">
+                <thead className="border-b text-muted-foreground">
+                  <tr>
+                    <th className="py-3 pr-6 font-medium">Pack</th>
+                    <th className="py-3 pr-6 font-medium">Runs</th>
+                    <th className="py-3 pr-6 font-medium">Asked at least once</th>
+                    <th className="py-3 pr-6 font-medium">Questions in those runs</th>
+                    <th className="py-3 font-medium">Six or more</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mcpmark.rows.map((row) => (
+                    <tr key={row.setup} className="border-b last:border-b-0">
+                      <td className="py-3 pr-6">{row.name}</td>
+                      <td className="py-3 pr-6 tabular-nums">{row.runs.toLocaleString('en')}</td>
+                      <td className="py-3 pr-6 tabular-nums">
+                        {Math.round((100 * row.interrupted) / row.runs)}%
+                      </td>
+                      <td className="py-3 pr-6 tabular-nums">
+                        {row.interrupted === 0
+                          ? '–'
+                          : `${row.questionsPerInterrupted.toFixed(1)} on average`}
+                      </td>
+                      <td className="py-3 tabular-nums">{row.sixOrMore.toLocaleString('en')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-8 max-w-3xl text-[0.9375rem] text-muted-foreground leading-relaxed">
+              None of these runs contains an attack. In <code className="text-[0.9em]">block</code>{' '}
+              mode, each run asked at least once would have been stopped. Trusting the repository a
+              run works in removes nearly every question on GitHub; Notion&rsquo;s pack trusts no
+              page, because a call does not show who can read it.{' '}
+              <A href={`${docs}#agents-at-work-mcpmark`}>Method and limits</A>
             </p>
           </div>
         </div>

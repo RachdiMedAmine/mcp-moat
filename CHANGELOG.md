@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Benchmark
+
+- `npm run replay:mcpmark` replays 9,445 agent runs that MCPMark recorded on GitHub, file system,
+  Notion and Playwright servers through mcp-moat's packs, and counts the questions `ask` mode
+  would put. The results are in `docs/benchmark.md` (ADR 0030).
+
+### Fixed
+
+- On Windows, a path rule at the root of a drive, such as `/**` or `C:/**`, refused every path:
+  following links took `C:` for the current folder (ADR 0027).
+
 ## 0.4.0-beta.1 - 2026-12-16
 
 ### Upgrading
