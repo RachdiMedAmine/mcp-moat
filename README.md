@@ -262,6 +262,8 @@ Tool rules:
   result the model can read.
 - `args` rules are globs on top-level arguments. Patterns starting with `/`, `~/` or a drive
   letter are matched as paths, after resolving `..`, so `~/projects/../.ssh/id_rsa` is refused.
+  Links are followed too: a path must be inside the pattern as written and where it really
+  leads (ADR 0027).
 - A tool that writes cannot reach places where a file runs code or changes an agent's settings
   through a wildcard: `.git`, `.vscode`, `.claude`, `CLAUDE.md`, `.github/workflows`, shell
   profiles and others (ADR 0026). Name the place in a pattern to allow it. A tool writes if its
@@ -339,7 +341,7 @@ descriptions, 0009 for pinning, 0010 for the audit log, 0012 for HTTP, 0014 for 
 0015 for asking 2026-07-28 clients, 0016 for the comparison with other gateways, 0017 for the
 count of false alarms, 0018 for destinations and the
 question in `ask` mode, 0019 for keeping tokens apart, 0020 for the policy packs,
-0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places.
+0021 for leaving out a detection model, 0022 for the Docker image, 0023 for releases, 0026 for protected places, 0027 for following links.
 
 ## Roadmap
 

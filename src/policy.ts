@@ -4,6 +4,7 @@ import picomatch from 'picomatch';
 import type { ContentRule, Label, PinMode, ServerConfig } from './config.js';
 import { compileDestinations, type DestinationReader } from './destinations.js';
 import { protectedPlace, soundsLikeWrite } from './protected.js';
+import { realPath } from './real-path.js';
 
 export type CallDecision = { allowed: true } | { allowed: false; reason: string };
 
@@ -118,15 +119,40 @@ function compileArgPatterns(patterns: string[], writes: boolean): Matcher {
 function compileArgPattern(pattern: string, writes: boolean): Matcher {
   if (isPathPattern(pattern)) {
     const nocase = process.platform === 'win32';
-    const resolvedPattern = toPosix(path.resolve(expandHome(pattern)));
-    const match = picomatch(resolvedPattern, { dot: true, nocase });
+    const written = toPosix(path.resolve(expandHome(pattern)));
+    const matchWritten = picomatch(written, { dot: true, nocase });
+    const { base, glob } = picomatch.scan(written);
+    const matchers = new Map<string, (value: string) => boolean>();
+    const matcherFor = (realPattern: string) => {
+      let match = matchers.get(realPattern);
+      if (!match) {
+        match = picomatch(realPattern, { dot: true, nocase });
+        matchers.set(realPattern, match);
+      }
+      return match;
+    };
     return (value) => {
       // Resolving the value collapses "..", so "~/projects/../.ssh/id_rsa" is judged as the
-      // path the server would actually open, not as the string the model wrote.
+      // path the server would open if it cleans paths up itself.
       const target = toPosix(path.resolve(expandHome(value)));
-      if (!match(target)) return OUTSIDE;
+      if (!matchWritten(target)) return OUTSIDE;
+      // The value and the folder the pattern names are also judged where they really are, with
+      // links followed and ".." applied as the system applies it, for servers that pass the
+      // path on as they got it (ADR 0027). Both are looked up at each call, since a link can
+      // appear or change between calls.
+      let realTarget: string;
+      let realPattern: string;
+      try {
+        realTarget = toPosix(realPath(absolute(expandHome(value))));
+        const realBase = toPosix(realPath(path.resolve(base)));
+        realPattern = glob === '' ? realBase : `${realBase.replace(/\/$/, '')}/${glob}`;
+      } catch (error) {
+        return `cannot be followed to a real path (${(error as Error).message})`;
+      }
+      if (!matcherFor(realPattern)(realTarget)) return OUTSIDE;
       if (!writes) return undefined;
-      const place = protectedPlace(target, resolvedPattern);
+      // Both spellings count: a link named ".vscode" is still where an editor looks.
+      const place = protectedPlace(target, written) ?? protectedPlace(realTarget, realPattern);
       return place === undefined
         ? undefined
         : `writes to ${place}, where a file can run code or change an agent's settings; ` +
@@ -135,6 +161,11 @@ function compileArgPattern(pattern: string, writes: boolean): Matcher {
   }
   const match = picomatch(pattern, { dot: true });
   return (value) => (match(value) ? undefined : OUTSIDE);
+}
+
+/** An absolute path without collapsing "..", which only the file system can apply correctly. */
+function absolute(p: string): string {
+  return path.isAbsolute(p) ? p : `${process.cwd()}${path.sep}${p}`;
 }
 
 function isPathPattern(pattern: string): boolean {

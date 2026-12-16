@@ -112,5 +112,6 @@ A tool writes if its name says so (`write_file`, `editFile`, `create_directory`)
 `writes: true` on a tool whose name does not, or `writes: false` to turn the check off for it.
 Reads are not affected.
 
-Path rules judge the path as written. A symlink inside the folder that points outside it is not
-noticed.
+Links are followed. A path has to be inside the pattern as written and also where it really leads,
+so a symlink inside `~/projects` that points to `~/.ssh` is refused. This only covers the machine
+mcp-moat runs on: for a remote server, links on its side are not seen.

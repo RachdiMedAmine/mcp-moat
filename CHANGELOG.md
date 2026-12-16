@@ -13,6 +13,11 @@ All notable changes are listed here. The format follows
   that names the place allows it. `writes: true` and `writes: false` override what the tool's
   name suggests (ADR 0026).
 
+### Fixed
+
+- A symbolic link or junction inside an allowed folder could lead a path rule outside it. Paths
+  are now also judged where they really lead, with links followed (ADR 0027).
+
 ## 0.3.0-beta.2 - 2026-12-13
 
 ### Fixed

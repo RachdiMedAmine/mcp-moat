@@ -122,9 +122,10 @@ so the table can be checked rather than believed.
   (ADR 0018).
 - **A question approved without being read.** `ask` shows the user where a call goes and what it
   holds, but cannot make them look.
-- **What a path argument really points to.** Path rules judge the string the model sent,
-  after resolving `..`. A symlink inside an allowed directory that leads outside it is not
-  detected (see ADR 0003).
+- **A link created between check and use.** Path rules follow symbolic links and junctions
+  (ADR 0027), but a link that appears after the check and before the server opens the file is
+  not seen. For a remote server, or one in another container, links on its side are not seen at
+  all.
 
 - **Secrets in formats nobody described.** Redaction finds known formats only. A plain
   password, an unknown token, or a secret that is encoded or split reaches the model
