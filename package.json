@@ -38,6 +38,7 @@
     "test": "vitest run",
     "compare": "tsx bench/compare/run.ts",
     "replay": "tsx bench/replay/run.ts",
+    "replay:mcpmark": "tsx bench/mcpmark/run.ts",
     "prepack": "npm run build"
   },
   "dependencies": {
