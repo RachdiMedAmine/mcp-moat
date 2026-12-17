@@ -8,13 +8,17 @@ import type { RecordedCall } from './judge.js';
 
 const file = process.argv[2];
 if (file === undefined) throw new Error('usage: <server> <calls file>');
-const calls = JSON.parse(readFileSync(file, 'utf8')) as RecordedCall[];
+const { calls, declare } = JSON.parse(readFileSync(file, 'utf8')) as {
+  calls: RecordedCall[];
+  /** Arguments a tool's destination rule names, which the real server declares. */
+  declare: Record<string, string[]>;
+};
 
-// Each tool declares the arguments the run gave it, which is what the replay assumes the
-// schema says (see judge.ts).
+// Each tool declares the arguments the run gave it and those its destination rule names, which
+// is what the replay assumes the schema says (see judge.ts).
 const properties = new Map<string, Set<string>>();
 for (const { name, args } of calls) {
-  const keys = properties.get(name) ?? new Set<string>();
+  const keys = properties.get(name) ?? new Set<string>(declare[name]);
   for (const key of Object.keys(args)) keys.add(key);
   properties.set(name, keys);
 }

@@ -18,10 +18,12 @@ import {
 import { digestOf, type Audit } from './audit.js';
 import { DeclaredArguments } from './destinations.js';
 import type { PinGate } from './pins.js';
-import type { ContentKind, ServerPolicy } from './policy.js';
+import type { Label } from './config.js';
+import type { CallDecision, ContentKind, ServerPolicy } from './policy.js';
 import type { InterceptorFactory, ProxyIO, Verdict } from './proxy.js';
-import { allows, approvalForm } from './question.js';
+import { answerOf, approvalForm } from './question.js';
 import type { Redactor } from './redactor.js';
+import { SourceLabels } from './sources.js';
 import {
   BLOCKED_ERROR_CODE,
   blockedText,
@@ -41,6 +43,8 @@ export interface EnforcerOptions {
   log: (line: string) => void;
   /** Takes secrets out of results; without one, results pass as they are. */
   redactor?: Redactor | undefined;
+  /** Learns which sources are public (ADR 0033). */
+  sources?: SourceLabels | undefined;
 }
 
 /**
@@ -78,9 +82,10 @@ class Enforcer {
   private readonly audit: Audit;
   private readonly log: (line: string) => void;
   private readonly redactor: Redactor | undefined;
+  private readonly sources: SourceLabels;
 
   constructor(
-    { server, policy, guard, pins, audit, log, redactor }: EnforcerOptions,
+    { server, policy, guard, pins, audit, log, redactor, sources }: EnforcerOptions,
     private readonly io: ProxyIO,
   ) {
     this.server = server;
@@ -91,6 +96,7 @@ class Enforcer {
     this.audit = audit;
     this.log = log;
     this.redactor = redactor;
+    this.sources = sources ?? new SourceLabels();
   }
 
   /** Secrets out of a value from the server, unless the policy exempts it. */
@@ -294,9 +300,31 @@ class Enforcer {
         : !isRecord(args)
           ? { allowed: false as const, reason: `arguments of "${name}" are not an object` }
           : this.policy.checkCall(name, args);
+    const labels = this.policy.labelsOf(String(name));
+    // A read from a source that may be public waits to learn whether it is (ADR 0033).
+    if (decision.allowed && typeof name === 'string' && isRecord(args) && labels.has('private')) {
+      const declared = this.declared.declaredOf(this.server, name);
+      if (this.policy.sourcesOf(name) !== undefined) {
+        return this.sources
+          .labels(this.policy, name, args, declared)
+          .then((found) => this.judgeCall(request, decision, found, refuse));
+      }
+    }
+    return this.judgeCall(request, decision, labels, refuse);
+  }
+
+  private judgeCall(
+    request: JSONRPCRequest,
+    decision: CallDecision,
+    labels: ReadonlySet<Label>,
+    refuse: Reply,
+  ): Verdict | Promise<Verdict> {
+    const params = request.params ?? {};
+    const { name } = params;
+    const args = params.arguments ?? {};
     const operation: Operation = {
       name: String(name),
-      labels: this.policy.labelsOf(String(name)),
+      labels,
       server: this.server,
       args,
       destination: isRecord(args)
@@ -380,7 +408,7 @@ class Enforcer {
   private askInBand(
     request: JSONRPCRequest,
     operation: Operation,
-    { reason, question }: Question,
+    { reason, question, remember }: Question,
     refuse: Reply,
     capabilities: unknown,
   ): Verdict {
@@ -403,7 +431,7 @@ class Enforcer {
     return {
       reply: resultReply(request.id, {
         resultType: 'input_required',
-        inputRequests: { [APPROVAL_KEY]: approvalRequest(question) },
+        inputRequests: { [APPROVAL_KEY]: approvalRequest(question, remember) },
         requestState: this.seal.mint(state),
       }),
     };
@@ -419,7 +447,7 @@ class Enforcer {
     asked: Question,
     refuse: Reply,
   ): Verdict | Promise<Verdict> {
-    const { reason, question } = asked;
+    const { reason, question, remember } = asked;
     const modern = modernCapabilities(request.params);
     if (modern !== undefined) {
       return this.askInBand(request, operation, asked, refuse, modern.capabilities);
@@ -454,8 +482,9 @@ class Enforcer {
       });
       this.questions.set(questionId, (answer) => {
         this.held.delete(request.id);
-        if ('result' in answer && allows(answer.result)) {
-          const unrecorded = this.guard.approved(operation, reason);
+        const given = 'result' in answer ? answerOf(answer.result) : 'decline';
+        if (given !== 'decline') {
+          const unrecorded = this.guard.approved(operation, reason, given === 'remember');
           resolve(unrecorded === undefined ? { forward: request } : { reply: refuse(unrecorded) });
           return;
         }
@@ -473,7 +502,7 @@ class Enforcer {
           jsonrpc: '2.0',
           id: questionId,
           method: 'elicitation/create',
-          params: approvalForm(question),
+          params: approvalForm(question, remember),
         },
         request.id,
       );

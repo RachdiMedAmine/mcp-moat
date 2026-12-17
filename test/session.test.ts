@@ -232,6 +232,71 @@ describe('Guard answers from an earlier round', () => {
     });
   });
 
+  describe('allowing a destination until the session ends', () => {
+    const to = (repo: string, labels: Label[] = ['egress']): Operation => ({
+      ...op('github__add_issue_comment', ...labels),
+      server: 'github',
+      args: { owner: 'me', repo, body: 'x' },
+      destination: { entries: [], place: `["me/${repo}"]` },
+    });
+    const questionOf = (g: Guard, operation: Operation) => {
+      const admission = g.admit(operation);
+      if (admission.kind !== 'ask') throw new Error('expected a question');
+      return admission;
+    };
+
+    it('asks once for each destination, then lets calls to it through', () => {
+      const g = primedGuard();
+      const first = questionOf(g, to('notes'));
+      expect(first.remember).toBe(true);
+      expect(g.admitAnswered(to('notes'), first.reason, 'remember')).toEqual({ kind: 'forward' });
+      expect(g.admit(to('notes'))).toEqual({ kind: 'forward' });
+      // Another destination, and the same one on another server, are asked about again.
+      expect(g.admit(to('site'))).toMatchObject({ kind: 'ask' });
+      expect(g.admit({ ...to('notes'), server: 'other' })).toMatchObject({ kind: 'ask' });
+    });
+
+    it('remembers nothing on a plain yes', () => {
+      const g = primedGuard();
+      g.admitAnswered(to('notes'), questionOf(g, to('notes')).reason, 'accept');
+      expect(g.admit(to('notes'))).toMatchObject({ kind: 'ask' });
+    });
+
+    it('is not offered when the destination is not certain', () => {
+      const g = primedGuard();
+      expect(questionOf(g, { ...to('notes'), destination: { entries: [] } }).remember).toBe(false);
+      // A remember answer to such a call is a plain yes.
+      const unclear = { ...to('notes'), destination: { entries: [] } };
+      g.admitAnswered(unclear, questionOf(g, unclear).reason, 'remember');
+      expect(g.admit(unclear)).toMatchObject({ kind: 'ask' });
+    });
+
+    it('still checks secrets on the way to an allowed destination', () => {
+      const scanner = compileScanner({});
+      const g = new Guard('ask', () => undefined, noAudit, {
+        mode: 'ask',
+        scanner,
+        exempt: new Set(),
+      });
+      g.admit(issue);
+      g.admit(secret);
+      g.admitAnswered(to('notes'), questionOf(g, to('notes')).reason, 'remember');
+      const leak = {
+        ...to('notes'),
+        args: { owner: 'me', repo: 'notes', body: `ghp_${'aB3'.repeat(12)}` },
+      };
+      const admission = questionOf(g, leak);
+      expect(admission.reason).toMatch(/looks like a secret/);
+      expect(admission.reason).not.toMatch(/untrusted content/);
+      expect(admission.remember).toBe(false);
+    });
+
+    it('does nothing in block mode, which never asks', () => {
+      const g = primedGuard('block');
+      expect(g.admit(to('notes'))).toMatchObject({ kind: 'refuse' });
+    });
+  });
+
   it('asks again when the reason has changed since the question', () => {
     const g = primedGuard();
     expect(g.admitAnswered(post, 'an older reason', 'accept')).toMatchObject({ kind: 'ask' });

@@ -6,6 +6,33 @@ All notable changes are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- A question can be answered "yes, and to this destination until the session ends". Later calls
+  to the same server and destinations then need no question; secrets are still checked. It is
+  offered only when every destination of the call is clear (ADR 0032).
+- Reads from a public GitHub repository are no longer private. A tool rule's new `from` key says
+  where calls read from; with `public: github`, mcp-moat asks GitHub, without a token, whether
+  the repository is public, once per repository per process. The GitHub pack has it on 27 reads,
+  searches included when their query is limited by `repo:`. The published GitHub attack is still
+  stopped (ADR 0033).
+- `mcp-moat init --trust owner/repo github` trusts writes to a private repository of yours, on
+  every GitHub tool whose destination is a repository. `init` asks GitHub, without a token,
+  whether the repository is public, and refuses one that is, a pattern such as `me/*`, or a
+  repository it cannot check.
+- `mcp-moat init --folder <path> --write filesystem` lets the agent write in the folder, by a path
+  rule, so places that run code stay refused. In Docker the folder is then mounted writable.
+- At a terminal, `init` asks whether to do both: write in the folder, and trust the folder's
+  GitHub repository if GitHub does not show it as public (ADR 0031).
+
+### Changed
+
+- The Notion pack names the destination of every write: a page, block, database or data source.
+  Private pages can be trusted by ID, and the third answer above works for Notion.
+- A destination rule that names two or more fields of one object, such as `parent.page_id` and
+  `parent.database_id`, reads them as alternatives. The object may hold nothing else, except a
+  `type` naming the field it holds (ADR 0032).
+
 ### Benchmark
 
 - `npm run replay:mcpmark` replays 9,445 agent runs that MCPMark recorded on GitHub, file system,

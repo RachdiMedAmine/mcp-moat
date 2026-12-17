@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allows, approvalForm, approvalQuestion } from '../src/question.js';
+import { allows, answerOf, approvalForm, approvalQuestion } from '../src/question.js';
 import { compileScanner } from '../src/secrets.js';
 
 const ask = (args: unknown, name = 'send_email') =>
@@ -130,5 +130,16 @@ describe('the approval form', () => {
     ['no answer', undefined],
   ])('refuses on %s', (_, answer) => {
     expect(allows(answer)).toBe(false);
+  });
+
+  it('offers to allow the destination until the session ends only when told to', () => {
+    const remembering = approvalForm('mcp-moat is holding a call.\nWhy: x.\nAllow?', true);
+    const values = remembering.requestedSchema.properties.allow.enum;
+    expect(values).toEqual(['no', 'yes', 'yes, and to this destination until the session ends']);
+    expect(remembering.requestedSchema.properties.allow.default).toBe('no');
+    const content = { allow: values[2] };
+    expect(answerOf({ action: 'accept', content })).toBe('remember');
+    expect(answerOf({ action: 'decline', content })).toBe('decline');
+    expect(answerOf({ action: 'accept', content: { allow: 'yes' } })).toBe('accept');
   });
 });

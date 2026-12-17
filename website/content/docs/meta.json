@@ -9,6 +9,7 @@
     "---How it protects---",
     "session-rule",
     "destinations",
+    "sources",
     "pinning",
     "redaction",
     "audit-log",

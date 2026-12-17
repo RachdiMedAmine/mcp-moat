@@ -17,6 +17,7 @@ next to the code, and changes with it.
 | What tools return        | No       | It may hold instructions from an attacker                                                                           |
 | Tool descriptions        | No       | They reach the model too, and can change. Unvetted ones need [a setting](/docs/session-rule#descriptions-count-too) |
 | The server's own process | Partly   | mcp-moat controls its messages, not what it does by itself                                                          |
+| GitHub's answer          | Yes      | It says whether a repository is public, which decides whether reading it is [private](/docs/sources)                |
 
 ## What gets past it
 
@@ -37,6 +38,11 @@ address with data in it leaks without any tool call.
 
 **A yes given without reading.** The question shows where the call goes and what it holds. It cannot
 make you look.
+
+**A place you allowed until the session ends.** Private data read after that answer can go there
+without a question.
+
+**A repository made private while mcp-moat runs.** It still counts as public until mcp-moat restarts.
 
 **Data hidden in the choice or timing of calls** that are each allowed.
 

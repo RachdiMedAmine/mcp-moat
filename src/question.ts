@@ -62,9 +62,13 @@ export function approvalQuestion(
   ].join('\n');
 }
 
-/** The field of the form below, and the value that lets the call through. */
+/** The field of the form below, and the values that let the call through. */
 const ANSWER = 'allow';
 const YES = 'yes';
+const REMEMBER = 'yes, and to this destination until the session ends';
+
+/** What the user answered: no, yes, or yes for every call to the same destination. */
+export type Answer = 'decline' | 'accept' | 'remember';
 
 /**
  * The elicitation that puts a question to the user. A client may shorten the message: Claude
@@ -72,7 +76,7 @@ const YES = 'yes';
  * description, which is shown in full. It is filled in with "no", because pressing Enter
  * through a form must not let a call out (ADR 0025).
  */
-export function approvalForm(question: string) {
+export function approvalForm(question: string, remember = false) {
   // Without the first line, which is always shown, and the last, which the field replaces.
   const details = question.split('\n').slice(1, -1).filter(Boolean).join('\n');
   return {
@@ -84,7 +88,8 @@ export function approvalForm(question: string) {
           type: 'string' as const,
           title: 'Allow',
           description: details,
-          enum: ['no', YES],
+          // Offered only when mcp-moat can tell one destination from another (ADR 0032).
+          enum: remember ? ['no', YES, REMEMBER] : ['no', YES],
           default: 'no',
         },
       },
@@ -97,9 +102,15 @@ export function approvalForm(question: string) {
  * A client that does not show the field may leave it out. If it is there, it has to say yes.
  */
 export function allows(answer: unknown): boolean {
-  if (!isRecord(answer) || answer.action !== 'accept') return false;
+  return answerOf(answer) !== 'decline';
+}
+
+/** The user's answer to the form; anything but an explicit yes is no. */
+export function answerOf(answer: unknown): Answer {
+  if (!isRecord(answer) || answer.action !== 'accept') return 'decline';
   const { content } = answer;
-  return !isRecord(content) || !(ANSWER in content) || content[ANSWER] === YES;
+  if (!isRecord(content) || !(ANSWER in content) || content[ANSWER] === YES) return 'accept';
+  return content[ANSWER] === REMEMBER ? 'remember' : 'decline';
 }
 
 /** A model can send any argument name, so an unusual one is quoted like a value. */

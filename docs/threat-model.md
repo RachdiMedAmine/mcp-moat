@@ -37,14 +37,15 @@ when the client uses several servers (ADR 0005).
 
 ## Who we trust
 
-| Party                                       | Trust                                                                                                                |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The user and their config                   | Trusted. A wrong label or a missing rule is a gap we cannot see.                                                     |
-| The MCP client (host application)           | Trusted to run the proxy as configured and to show approval prompts honestly.                                        |
-| The model                                   | Not trusted to follow instructions. Anything it reads can steer it.                                                  |
-| Tool output and resource content            | Untrusted. It may contain instructions written by an attacker.                                                       |
-| Tool descriptions and schemas from a server | Untrusted. They reach the model's context like any other text and can change between sessions.                       |
-| The MCP server process                      | Runs with the user's privileges. We control what goes in and out of it, not what it does inside. See "Out of scope". |
+| Party                                       | Trust                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The user and their config                   | Trusted. A wrong label or a missing rule is a gap we cannot see.                                                                      |
+| The MCP client (host application)           | Trusted to run the proxy as configured and to show approval prompts honestly.                                                         |
+| The model                                   | Not trusted to follow instructions. Anything it reads can steer it.                                                                   |
+| Tool output and resource content            | Untrusted. It may contain instructions written by an attacker.                                                                        |
+| Tool descriptions and schemas from a server | Untrusted. They reach the model's context like any other text and can change between sessions.                                        |
+| The MCP server process                      | Runs with the user's privileges. We control what goes in and out of it, not what it does inside. See "Out of scope".                  |
+| GitHub's answer about a repository          | Trusted to say whether a repository is public (ADR 0033). If it is wrong, a read from a private repository is not counted as private. |
 
 ## Attackers
 
@@ -87,6 +88,12 @@ The benchmark (`mcp-moat bench`) turns each row into a scenario with a malicious
 so the table can be checked rather than believed.
 
 ## Out of scope, and why
+
+- **What the user allowed until the session ends.** After "yes, and to this destination until
+  the session ends" (ADR 0032), private data the session reads later can go to that destination
+  without a question. The answer says so; a new session asks again.
+- **A repository made private while mcp-moat runs.** Whether a repository is public is learned
+  once per process (ADR 0033). Until mcp-moat restarts, reads from it still count as public.
 
 - **What a server does inside its own process.** A malicious server can read files, call
   APIs or send email without any MCP message saying so. The postmark-mcp package added a

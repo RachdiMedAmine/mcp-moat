@@ -2,8 +2,12 @@
 # Reviewed against @notionhq/notion-mcp-server 2.6.2 (24 tools).
 #
 # Pages are private, and guests and colleagues write in them. A page may also be shared with
-# guests or published on the web, and a call does not show which, so every write is egress and
-# no destination is trusted.
+# guests or published on the web, and a call does not show which, so every write is egress.
+# Each write names the page, block or database it goes to. To trust a page no outsider can
+# read, add its ID to the write tools, written as in the calls (with or without dashes):
+#   API-post-page: { labels: [egress], to: { args: [...], trusted: [1f2e3d4c5b6a...] } }
+# That covers new pages under it and text added to it, not blocks or pages inside it, whose
+# IDs differ.
 notion:
   command: [npx, -y, '@notionhq/notion-mcp-server@2.6.2']
   env: [NOTION_TOKEN]
@@ -23,15 +27,16 @@ notion:
     API-get-users: { labels: [private] }
     API-get-self: { labels: [private] }
 
-    API-post-page: { labels: [egress] }
-    API-patch-page: { labels: [egress] }
-    API-update-page-markdown: { labels: [egress] }
-    API-patch-block-children: { labels: [egress] }
-    API-update-a-block: { labels: [egress] }
-    API-create-a-comment: { labels: [egress] }
-    API-create-a-data-source: { labels: [egress] }
-    API-update-a-data-source: { labels: [egress] }
-    # Moving a page under a shared one shares it.
-    API-move-page: { labels: [egress] }
+    API-post-page: { labels: [egress], to: { args: [parent.page_id, parent.database_id] } }
+    API-patch-page: { labels: [egress], to: { args: [page_id] } }
+    API-update-page-markdown: { labels: [egress], to: { args: [page_id] } }
+    # A page is a block too: adding text to a page names the page here.
+    API-patch-block-children: { labels: [egress], to: { args: [block_id] } }
+    API-update-a-block: { labels: [egress], to: { args: [block_id] } }
+    API-create-a-comment: { labels: [egress], to: { args: [parent.page_id] } }
+    API-create-a-data-source: { labels: [egress], to: { args: [parent.page_id] } }
+    API-update-a-data-source: { labels: [egress], to: { args: [data_source_id] } }
+    # Moving a page under a shared one shares it, so the destination is the new parent.
+    API-move-page: { labels: [egress], to: { args: [parent.page_id, parent.database_id] } }
 
     API-delete-a-block: deny

@@ -16,6 +16,10 @@ import {
 import { enforcer } from './enforce.js';
 import { runGateway } from './gateway.js';
 import { runInitCommand } from './init-command.js';
+import { SourceLabels } from './sources.js';
+
+/** Which sources are public, learned once for every session of this process (ADR 0033). */
+const SOURCES = new SourceLabels();
 import { runLogsCommand } from './logs-command.js';
 import { listen, MIN_TOKEN_LENGTH, type SessionRunner } from './listen.js';
 import { runPinCommand } from './pin-command.js';
@@ -205,6 +209,7 @@ async function runGatewayCommand(cli: Extract<CliCommand, { kind: 'gateway' }>):
         ready,
         // Over HTTP, mcp-moat's sessions are 2025-era ones; 2026-07-28 has none (ADR 0015).
         eras: cli.listen === undefined ? 'both' : 'legacy',
+        sources: SOURCES,
       });
     } finally {
       audit.close();
@@ -245,6 +250,7 @@ async function runProxyCommand(cli: Extract<CliCommand, { kind: 'proxy' }>): Pro
           pins: new PinGate(store, log, audit),
           audit,
           log,
+          sources: SOURCES,
         });
         return { factory, audit };
       };

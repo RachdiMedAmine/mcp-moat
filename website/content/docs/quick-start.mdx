@@ -29,6 +29,11 @@ mcp-moat init --folder ~/projects/site filesystem github
 Each pack says what every tool of one server version may do, gives the reasons, and denies the
 rest. It is an ordinary file: read it, then change what does not fit. mcp-moat never rewrites it.
 
+At a terminal, `init` asks two things. Answer yes, or press Enter, to let the agent write in the
+folder, and, if the folder's GitHub repository is not public, to trust it, so that writes to it go
+through without a question. Without a terminal, use `--write` and `--trust sam/photo-app`. `init`
+refuses to trust a public repository.
+
 </Step>
 <Step>
 

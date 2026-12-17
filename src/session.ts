@@ -1,7 +1,7 @@
 import type { Audit, AuditEvent } from './audit.js';
 import type { ArgumentMode, Label, TrifectaMode } from './config.js';
 import type { Destination } from './destinations.js';
-import { approvalQuestion } from './question.js';
+import { approvalQuestion, type Answer } from './question.js';
 import { describeFindings, type SecretScanner } from './secrets.js';
 
 /** One call that brings data in or sends it out: a tool call, a resource read, a prompt. */
@@ -62,8 +62,11 @@ export class Session {
 export type Admission =
   | { kind: 'forward' }
   | { kind: 'refuse'; reason: string }
-  /** `reason` is for logs; `question` shows the user the call itself. */
-  | { kind: 'ask'; reason: string; question: string };
+  /**
+   * `reason` is for logs; `question` shows the user the call itself. `remember` says whether
+   * the user may also allow the call's destination until the session ends (ADR 0032).
+   */
+  | { kind: 'ask'; reason: string; question: string; remember: boolean };
 
 /** How secrets in the arguments of egress calls are handled (ADR 0014). */
 export interface SecretRule {
@@ -87,6 +90,8 @@ interface Concern {
  */
 export class Guard {
   readonly session = new Session();
+  /** Destinations the user allowed until the session ends, by server. */
+  private readonly allowed = new Set<string>();
 
   constructor(
     private readonly mode: TrifectaMode,
@@ -115,7 +120,10 @@ export class Guard {
     if (concerns.some((concern) => concern.mode === 'ask')) {
       this.audit.record(call(operation, { decision: 'asked', reason }));
       const question = approvalQuestion(operation, reason, this.secrets?.scanner);
-      return { kind: 'ask', reason, question };
+      const remember =
+        operation.destination?.place !== undefined &&
+        concerns.some((concern) => concern.by === 'session');
+      return { kind: 'ask', reason, question, remember };
     }
     this.log(`${heading(first)} log: ${reason}; allowed because the mode is "log"`);
     return this.forward(operation, { decision: 'forwarded', by: first.by, reason });
@@ -127,7 +135,7 @@ export class Guard {
    * would still be asked about for the same reason. Otherwise it is judged afresh, which can
    * mean asking again.
    */
-  admitAnswered(operation: Operation, asked: string, answer: 'accept' | 'decline'): Admission {
+  admitAnswered(operation: Operation, asked: string, answer: Answer): Admission {
     const concerns = this.concernsAbout(operation);
     const reason = concerns.map((concern) => concern.reason).join('; and ');
     const asksTheSame =
@@ -138,7 +146,7 @@ export class Guard {
       this.declined(operation, reason, 'declined by the user');
       return { kind: 'refuse', reason: `${reason}; declined by the user` };
     }
-    const unrecorded = this.approved(operation, reason);
+    const unrecorded = this.approved(operation, reason, answer === 'remember');
     return unrecorded === undefined ? { kind: 'forward' } : { kind: 'refuse', reason: unrecorded };
   }
 
@@ -165,7 +173,7 @@ export class Guard {
   private concernsAbout(operation: Operation): Concern[] {
     const concerns: Concern[] = [];
     const check = this.session.check(operation);
-    if (check.trifecta && operation.destination?.safe === undefined) {
+    if (check.trifecta && operation.destination?.safe === undefined && !this.allows(operation)) {
       concerns.push({ by: 'session', mode: this.mode, reason: trifectaReason(operation, check) });
     }
     const secrets = this.secretsIn(operation);
@@ -175,10 +183,18 @@ export class Guard {
 
   /** A call nothing objects to. When only its destination made the difference, the log says so. */
   private unopposed(operation: Operation): Outcome {
+    if (!this.session.check(operation).trifecta) return { decision: 'forwarded' };
     const safe = operation.destination?.safe;
-    return safe !== undefined && this.session.check(operation).trifecta
-      ? { decision: 'forwarded', reason: SAFE_REASON[safe] }
+    if (safe !== undefined) return { decision: 'forwarded', reason: SAFE_REASON[safe] };
+    return this.allows(operation)
+      ? { decision: 'forwarded', reason: SAFE_REASON.allowed }
       : { decision: 'forwarded' };
+  }
+
+  /** Whether the user allowed the call's destination until the session ends. */
+  private allows(operation: Operation): boolean {
+    const place = operation.destination?.place;
+    return place !== undefined && this.allowed.has(`${operation.server}\n${place}`);
   }
 
   /** A secret on its way out through an egress call, if there is one. */
@@ -215,11 +231,21 @@ export class Guard {
     this.session.record(operation);
   }
 
-  /** Returns a reason to refuse after all if the approval cannot be recorded. */
-  approved(operation: Operation, reason: string): string | undefined {
-    this.log(`trifecta ask: approved by the user: ${reason}`);
-    this.audit.record(answer(operation, 'approved', reason));
+  /**
+   * Returns a reason to refuse after all if the approval cannot be recorded. With `remember`,
+   * later calls to the same server and destination need no question until the session ends,
+   * whatever the session reads in the meantime. Secrets in them are still checked.
+   */
+  approved(operation: Operation, reason: string, remember = false): string | undefined {
+    const place = remember ? operation.destination?.place : undefined;
+    const why =
+      place === undefined
+        ? reason
+        : `${reason}; and every call to the same destination until the session ends`;
+    this.log(`trifecta ask: approved by the user: ${why}`);
+    this.audit.record(answer(operation, 'approved', why));
     if (this.audit.failure !== undefined) return this.audit.failure;
+    if (place !== undefined) this.allowed.add(`${operation.server}\n${place}`);
     this.session.record(operation);
     return undefined;
   }
@@ -236,6 +262,7 @@ type Outcome = Omit<CallEvent, 'event' | 'server' | 'operation' | 'args'>;
 const SAFE_REASON = {
   trusted: 'it goes to trusted destinations only',
   none: 'it names no destination',
+  allowed: 'the user allowed this destination until the session ends',
 };
 
 function heading(concern: Concern): string {

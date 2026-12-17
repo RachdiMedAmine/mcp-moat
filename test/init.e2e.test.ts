@@ -59,6 +59,8 @@ describe('mcp-moat init', () => {
     ['no folder for filesystem', ['filesystem'], /needs --folder/],
     ['a folder nothing uses', ['--folder', '.', 'notion'], /--folder is for/],
     ['a folder that is not there', ['--folder', 'nope', 'filesystem'], /is not a folder/],
+    ['a pattern to trust', ['--trust', 'me/*', 'github'], /one repository by its full name/],
+    ['trust without github', ['--trust', 'me/notes', 'notion'], /--trust is for the github/],
   ])('refuses %s', async (_, args, message) => {
     const file = path.join(dir, 'refused.yaml');
     const { code, stderr } = await init('--config', file, ...args);

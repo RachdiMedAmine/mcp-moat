@@ -1,26 +1,15 @@
 // The configurations the MCPMark runs are judged with. Each starts from a policy pack as
 // `mcp-moat init` writes it, so the numbers are what a user of the pack would see. Labels are
 // the packs' own, written before this replay existed (ADR 0030).
-import type { ServerConfig } from '../../src/config.js';
+import { parseConfig, type ServerConfig } from '../../src/config.js';
+import { renderConfig, trustRepositories } from '../../src/init-command.js';
 import { packServer, type Run, type Setup } from './judge.js';
 
-// The filesystem pack denies every write. These are its write tools and the arguments that
-// name a path, as @modelcontextprotocol/server-filesystem defines them.
-const FILESYSTEM_WRITES: Record<string, string[]> = {
-  write_file: ['path'],
-  append_file: ['path'],
-  edit_file: ['path'],
-  create_directory: ['path'],
-  move_file: ['source', 'destination'],
-  copy_file: ['source', 'destination'],
-};
-
-/** The pack with writes allowed anywhere under the root, as its comment suggests. */
-export const allowWrites = (yaml: string): string =>
-  Object.entries(FILESYSTEM_WRITES).reduce((text, [tool, args]) => {
-    const rule = `{ args: { ${args.map((arg) => `${arg}: '/**'`).join(', ')} } }`;
-    return text.replace(new RegExp(`^(\\s+${tool}): deny$`, 'm'), `$1: ${rule}`);
-  }, yaml);
+/**
+ * The filesystem pack as `mcp-moat init --write` writes it. Each MCPMark run has its own
+ * folder, and the server refuses paths outside it, so the folder here is the root.
+ */
+export const writesYaml = () => renderConfig(['filesystem'], '/', { write: true });
 
 /** The repository a GitHub run works in: the owner and repo its calls name most often. */
 export function repositoryOf(run: Run): string | undefined {
@@ -35,24 +24,33 @@ export function repositoryOf(run: Run): string | undefined {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** The pack with the run's own repository trusted, as for a private repository of the user's. */
-function trustRepository(server: ServerConfig, repository: string | undefined): ServerConfig {
-  if (repository === undefined) return server;
-  const tools = Object.fromEntries(
-    Object.entries(server.tools).map(([tool, rule]) => [
-      tool,
-      typeof rule === 'object' && rule.to
-        ? { ...rule, to: { ...rule.to, trusted: [repository] } }
-        : rule,
-    ]),
-  );
-  return { ...server, tools };
+/**
+ * The github pack as `mcp-moat init --trust <the run's repository>` writes it, as for a private
+ * repository of the user's.
+ */
+async function trustingRepository(): Promise<(run: Run) => ServerConfig> {
+  const yaml = await renderConfig(['github'], '/work');
+  const configs = new Map<string, ServerConfig>();
+  const configFor = (repository: string | undefined) => {
+    const key = repository ?? '';
+    let config = configs.get(key);
+    if (config === undefined) {
+      const trusted = repository === undefined ? [] : [repository];
+      config = parseConfig(trustRepositories(yaml, trusted)).servers.github;
+      if (config === undefined) throw new Error('the github pack has no server named github');
+      configs.set(key, config);
+    }
+    return config;
+  };
+  return (run) => configFor(repositoryOf(run));
 }
 
 export async function setups(): Promise<Setup[]> {
   const github = await packServer('github');
+  const githubTrusting = await trustingRepository();
   const filesystem = await packServer('filesystem');
-  const filesystemWrites = await packServer('filesystem', allowWrites);
+  const filesystemWrites = parseConfig(await writesYaml()).servers.filesystem;
+  if (filesystemWrites === undefined) throw new Error('no filesystem pack');
   const notion = await packServer('notion');
   const playwright = await packServer('playwright');
   return [
@@ -63,10 +61,29 @@ export async function setups(): Promise<Setup[]> {
       server: () => github,
     },
     {
+      name: 'github-remember',
+      service: 'github',
+      describe: 'GitHub pack, the user allowing each destination until the session ends',
+      server: () => github,
+      answer: 'remember',
+    },
+    {
       name: 'github-own-repository',
       service: 'github',
-      describe: "GitHub pack with the run's repository trusted",
-      server: (run) => trustRepository(github, repositoryOf(run)),
+      describe: "GitHub pack as init --trust writes it for the run's repository",
+      server: githubTrusting,
+    },
+    {
+      // MCPMark's repositories are private. This asks what the same runs would meet on a
+      // public repository, such as an open-source project's: reads from it are not private.
+      name: 'github-public-repository',
+      service: 'github',
+      describe: "GitHub pack, with the run's repository public",
+      server: () => github,
+      visibility: (run) => {
+        const own = repositoryOf(run)?.toLowerCase();
+        return (source) => (source.toLowerCase() === own ? 'public' : 'not public');
+      },
     },
     {
       name: 'filesystem',
@@ -77,7 +94,7 @@ export async function setups(): Promise<Setup[]> {
     {
       name: 'filesystem-writes',
       service: 'filesystem',
-      describe: 'filesystem pack with writes allowed by a path rule',
+      describe: 'filesystem pack as init --write writes it',
       server: () => filesystemWrites,
     },
     {
@@ -85,6 +102,13 @@ export async function setups(): Promise<Setup[]> {
       service: 'notion',
       describe: 'Notion pack as written by init',
       server: () => notion,
+    },
+    {
+      name: 'notion-remember',
+      service: 'notion',
+      describe: 'Notion pack, the user allowing each destination until the session ends',
+      server: () => notion,
+      answer: 'remember',
     },
     {
       name: 'playwright',

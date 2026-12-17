@@ -17,11 +17,15 @@ Each talks to the client over stdin and stdout. Add `--listen 127.0.0.1:8931` to
 ## `init`
 
 ```sh
-mcp-moat init [--config <file>] [--folder <path>] <pack>...
+mcp-moat init [--config <file>] [--folder <path> [--write]] [--trust <owner/repo>]... <pack>...
 ```
 
 Writes a policy from [packs](/docs/packs): `filesystem`, `github`, `notion` and `playwright`.
-`filesystem` needs `--folder`, the folder the agent may read. An existing file is never overwritten.
+`filesystem` needs `--folder`, the folder the agent may read; with `--write`, it may also write there,
+except in places that run code. With `github`, `--trust` names a
+repository no stranger can read, and writes to it need no question; it can be given more than once.
+`init` asks GitHub whether the repository is public and refuses one that is. An existing file is
+never overwritten. At a terminal, `init` offers both for the current folder and its repository.
 
 ## `pin`
 
@@ -59,13 +63,15 @@ the version claims.
 
 ## Options
 
-| Option            | Meaning                                              |
-| ----------------- | ---------------------------------------------------- |
-| `-c`, `--config`  | The policy file                                      |
-| `-s`, `--server`  | Only this server from the policy file                |
-| `-l`, `--listen`  | Serve HTTP on this address, e.g. `127.0.0.1:8931`    |
-| `--folder`        | With `init`: the folder the filesystem pack may read |
-| `--check`         | With `pin`: show differences without pinning         |
-| `--json`          | With `bench` or `logs`: print JSON                   |
-| `-h`, `--help`    | Show the help                                        |
-| `-v`, `--version` | Show the version                                     |
+| Option            | Meaning                                                            |
+| ----------------- | ------------------------------------------------------------------ |
+| `-c`, `--config`  | The policy file                                                    |
+| `-s`, `--server`  | Only this server from the policy file                              |
+| `-l`, `--listen`  | Serve HTTP on this address, e.g. `127.0.0.1:8931`                  |
+| `--folder`        | With `init`: the folder the filesystem pack may read               |
+| `--trust`         | With `init`: a private GitHub repository to trust, as `owner/name` |
+| `--write`         | With `init`: let the agent write in `--folder`                     |
+| `--check`         | With `pin`: show differences without pinning                       |
+| `--json`          | With `bench` or `logs`: print JSON                                 |
+| `-h`, `--help`    | Show the help                                                      |
+| `-v`, `--version` | Show the version                                                   |

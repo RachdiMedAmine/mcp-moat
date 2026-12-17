@@ -39,16 +39,24 @@ interface Connected {
 async function connect(
   yaml: string,
   capabilities: ClientCapabilities = {},
-  elicitationAnswer: 'accept' | 'decline' = 'accept',
-): Promise<Connected> {
+  elicitationAnswer: 'accept' | 'decline' | 'remember' = 'accept',
+): Promise<Connected & { questions: string[] }> {
   const file = path.join(dir, `moat-${String(Math.random()).slice(2)}.yaml`);
   await writeFile(file, yaml);
   const transport = proxiedTransport(['--config', file, '--server', 'all'], trifectaServer);
   let stderr = '';
   transport.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
   const client = new Client({ name: 'moat-test', version: '0.0.0' }, { capabilities });
+  const questions: string[] = [];
   if (capabilities.elicitation) {
-    client.setRequestHandler('elicitation/create', () => ({ action: elicitationAnswer }));
+    client.setRequestHandler('elicitation/create', (request) => {
+      questions.push(request.params.message);
+      if (elicitationAnswer !== 'remember') return { action: elicitationAnswer };
+      // The last value offered: "yes, and to this destination ..." when it is offered.
+      const values = JSON.stringify(request.params).match(/"enum":(\[[^\]]*\])/)?.[1];
+      const allow = (JSON.parse(values ?? '["yes"]') as string[]).at(-1) ?? 'yes';
+      return { action: 'accept', content: { allow } };
+    });
   }
   if (capabilities.sampling) {
     client.setRequestHandler('sampling/createMessage', () => ({
@@ -62,7 +70,7 @@ async function connect(
     const result = await client.callTool({ name, arguments: args });
     return JSON.stringify(result);
   };
-  return { client, stderr: () => stderr, call };
+  return { client, stderr: () => stderr, call, questions };
 }
 
 const exfiltrate = async ({ call }: Connected) => {
@@ -110,6 +118,25 @@ describe('session tracking through the proxy', () => {
       expect(await exfiltrate(session)).toContain('posted');
       expect(await session.call('posted')).toContain('sk-test-0000');
       expect(session.stderr()).toMatch(/approved by the user/);
+      await session.client.close();
+    });
+
+    it('asks once per destination when the user allows it until the session ends', async () => {
+      const yaml = policy('ask').replace(
+        'post_comment: { labels: [egress] }',
+        'post_comment: { labels: [egress], to: { args: [body] } }',
+      );
+      const session = await connect(yaml, { elicitation: {} }, 'remember');
+      await session.client.listTools();
+      await session.call('read_issue', { number: 1 });
+      await session.call('read_secret');
+      for (const body of ['team-notes', 'team-notes', 'elsewhere']) {
+        expect(await session.call('post_comment', { body })).not.toContain('isError":true');
+      }
+      expect(session.questions).toEqual([
+        expect.stringContaining('To (body): "team-notes"'),
+        expect.stringContaining('To (body): "elsewhere"'),
+      ]);
       await session.client.close();
     });
 

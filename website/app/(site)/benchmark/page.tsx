@@ -132,9 +132,12 @@ export default function Benchmark() {
             </div>
             <p className="mt-8 max-w-3xl text-[0.9375rem] text-muted-foreground leading-relaxed">
               None of these runs contains an attack. In <code className="text-[0.9em]">block</code>{' '}
-              mode, each run asked at least once would have been stopped. Trusting the repository a
-              run works in removes nearly every question on GitHub; Notion&rsquo;s pack trusts no
-              page, because a call does not show who can read it.{' '}
+              mode, each run asked at least once would have been stopped. &ldquo;Once per
+              destination&rdquo; is the user allowing a repository or page until the session ends.
+              Trusting a private repository, which <code className="text-[0.9em]">init</code>{' '}
+              offers, removes nearly every question on GitHub. The public-repository row is a model:
+              MCPMark&rsquo;s repositories are private. Notion&rsquo;s pack trusts no page, because
+              a call does not show who can read it.{' '}
               <A href={`${docs}#agents-at-work-mcpmark`}>Method and limits</A>
             </p>
           </div>

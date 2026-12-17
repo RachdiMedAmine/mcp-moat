@@ -93,7 +93,8 @@ describe('the packs in the Docker image', () => {
   it.each(packs.filter(({ name }) => name !== 'playwright'))(
     'start the installed $name server, with the same rules and version',
     async ({ name, server }) => {
-      const inImage = parseConfig(await renderConfig([name], '/srv/project', true)).servers[name];
+      const inImage = parseConfig(await renderConfig([name], '/srv/project', { inImage: true }))
+        .servers[name];
       expect(inImage?.command?.[0]).toMatch(/^[a-z-]+$/);
       expect({ ...inImage, command: server.command }).toEqual(server);
 
